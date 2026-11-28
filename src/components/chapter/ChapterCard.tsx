@@ -16,7 +16,7 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({ chapter, index }) => {
       className="block group"
     >
       <Card className="hover:border-primary/50 hover:shadow-md transition-all duration-200">
-        <CardContent className="p-5 flex items-center justify-between gap-4">
+        <CardContent className="p-5 pt-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-sm ring-1 ring-primary/20 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
               {index + 1}

@@ -50,7 +50,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       role="article"
       aria-labelledby={`question-title-${question.id}`}
     >
-      <CardContent className="p-5 sm:p-6 space-y-5">
+      <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6 space-y-5">
         {/* Top bar: Question Serial, Math Type, Difficulty, and Copy button */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">

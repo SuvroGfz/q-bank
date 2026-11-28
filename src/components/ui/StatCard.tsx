@@ -29,7 +29,7 @@ export const StatCard: React.FC<StatCardProps> = ({
 
   return (
     <Card className={cn('relative overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition-all', className)}>
-      <CardContent className="p-5 flex items-center justify-between">
+      <CardContent className="p-5 pt-5 flex items-center justify-between">
         <div className="space-y-1">
           <p className="text-xs sm:text-sm font-medium text-muted-foreground">{label}</p>
           <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">{value}</p>
