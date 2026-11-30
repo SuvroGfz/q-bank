@@ -10,6 +10,8 @@ import {
   Shield,
   AlertTriangle,
   ExternalLink,
+  BookOpen,
+  Sparkles,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -63,6 +65,8 @@ export const AdminSettingsTab: React.FC = () => {
   const [newRawKey, setNewRawKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const [skillCopied, setSkillCopied] = useState(false);
+  const [showSkill, setShowSkill] = useState(false);
 
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -149,6 +153,22 @@ export const AdminSettingsTab: React.FC = () => {
   }
 }`;
 
+  const skillUrl = 'https://raw.githubusercontent.com/SuvroGfz/q-bank/develop/docs/QBANK_MCP_SKILL.md';
+
+  const copySkill = async () => {
+    try {
+      const res = await fetch(skillUrl);
+      if (!res.ok) throw new Error('Fetch failed');
+      const text = await res.text();
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Fallback: copy the URL itself
+      await navigator.clipboard.writeText(skillUrl);
+    }
+    setSkillCopied(true);
+    setTimeout(() => setSkillCopied(false), 2000);
+  };
+
   return (
     <div className="space-y-6">
       {/* MCP Server Info */}
@@ -204,6 +224,78 @@ export const AdminSettingsTab: React.FC = () => {
               </p>
             </div>
           </details>
+        </CardContent>
+      </Card>
+
+      {/* AI Agent Skill */}
+      <Card>
+        <CardContent className="p-6 pt-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <h3 className="text-lg font-bold text-foreground">AI Agent Skill</h3>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            Install this skill in your AI agent so it knows how to use QBank properly —
+            data model, 29 tools, LaTeX formatting, Bangla content rules, artboard diagrams.
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={copySkill}
+              className="gap-1.5 text-xs"
+            >
+              {skillCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {skillCopied ? 'Copied!' : 'Copy Skill to Clipboard'}
+            </Button>
+            <a
+              href={skillUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Button size="sm" variant="outline" className="gap-1.5 text-xs">
+                <ExternalLink className="h-3.5 w-3.5" />
+                View on GitHub
+              </Button>
+            </a>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setShowSkill(!showSkill)}
+              className="gap-1.5 text-xs"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              {showSkill ? 'Hide Preview' : 'Preview'}
+            </Button>
+          </div>
+
+          {showSkill && (
+            <div className="rounded-lg border border-border bg-background p-4 max-h-96 overflow-y-auto">
+              <div className="prose prose-sm dark:prose-invert max-w-none text-xs">
+                <h4 className="text-sm font-bold">QBank MCP Skill — AI Agent Instructions</h4>
+                <p className="text-muted-foreground">
+                  This skill teaches AI agents the QBank data model (Subjects → Chapters → Topics → Questions/Theory/Formulas/Artboards),
+                  all 29 MCP tools, LaTeX formatting rules (vectors, subscripts, Greek letters, units),
+                  Bangla content guidelines, and Excalidraw artboard diagram creation.
+                </p>
+                <h5 className="text-xs font-semibold mt-3">Key topics covered:</h5>
+                <ul className="text-xs text-muted-foreground space-y-0.5">
+                  <li>✅ Data model &amp; relationships</li>
+                  <li>✅ 9 read tools + 20 write tools</li>
+                  <li>✅ LaTeX formatting: <code>{'$\\vec{v}_{BA}$'}</code>, <code>{'$\\dfrac{}{}$'}</code>, <code>{'$\\alpha$'}</code></li>
+                  <li>✅ Bangla content &amp; tag rules</li>
+                  <li>✅ Step-by-step solution formatting</li>
+                  <li>✅ Excalidraw artboard JSON (shapes, arrows, text labels)</li>
+                  <li>✅ Workflow examples</li>
+                </ul>
+                <p className="text-xs text-muted-foreground mt-3 italic">
+                  Copy the full skill and paste it as a system prompt or custom instruction for your AI agent.
+                </p>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
