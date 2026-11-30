@@ -835,7 +835,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key');
 
     if (req.method === 'OPTIONS') {
       return res.status(200).end();
@@ -855,15 +855,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    // Authenticate
+    // Authenticate: Authorization: Bearer <key> takes precedence, then X-API-Key header
     const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json(
-        jsonRpcError(undefined, -32000, 'Missing Authorization header. Use: Bearer <api_key>')
-      );
+    const xApiKey = req.headers['x-api-key'] as string | undefined;
+
+    let apiKey: string | undefined;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      apiKey = authHeader.slice(7);
+    } else if (xApiKey) {
+      apiKey = xApiKey;
     }
 
-    const apiKey = authHeader.slice(7);
+    if (!apiKey) {
+      return res.status(401).json(
+        jsonRpcError(undefined, -32000, 'Missing API key. Use Authorization: Bearer <key> or X-API-Key: <key>')
+      );
+    }
     const { valid, permissions, error: authError } = await validateApiKey(apiKey);
 
     if (!valid) {
