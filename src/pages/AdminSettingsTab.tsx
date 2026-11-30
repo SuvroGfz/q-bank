@@ -14,6 +14,7 @@ import {
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../contexts/AuthContext';
+import { supabase } from '../lib/supabase';
 
 interface ApiKeyInfo {
   id: string;
@@ -25,8 +26,29 @@ interface ApiKeyInfo {
   last_used_at: string | null;
 }
 
+// ---- Browser-compatible crypto helpers ----
+
+async function hashKeyBrowser(key: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(key);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function generateApiKey(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  // Base64url encode
+  const base64 = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return 'qbk_' + base64;
+}
+
 export const AdminSettingsTab: React.FC = () => {
-  const { session } = useAuth();
+  const { session, user } = useAuth();
   const [keys, setKeys] = useState<ApiKeyInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,42 +67,49 @@ export const AdminSettingsTab: React.FC = () => {
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
 
   const fetchKeys = useCallback(async () => {
-    if (!session?.access_token) return;
+    if (!user) return;
     setLoading(true);
     try {
-      const res = await fetch(`${baseUrl}/api/keys`, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-      if (!res.ok) throw new Error(await res.text());
-      const data = await res.json();
-      setKeys(data.keys || []);
+      const { data, error: fetchErr } = await supabase
+        .from('api_keys')
+        .select('id, name, key_prefix, permissions, is_active, created_at, last_used_at')
+        .order('created_at', { ascending: false });
+
+      if (fetchErr) throw fetchErr;
+      setKeys(data || []);
       setError(null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load keys');
     } finally {
       setLoading(false);
     }
-  }, [session?.access_token, baseUrl]);
+  }, [user]);
 
   useEffect(() => {
     fetchKeys();
   }, [fetchKeys]);
 
   const handleCreate = async () => {
-    if (!session?.access_token || !newKeyName.trim()) return;
+    if (!user || !newKeyName.trim()) return;
     setCreating(true);
     try {
-      const res = await fetch(`${baseUrl}/api/keys`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ name: newKeyName.trim(), permissions: newKeyPerms }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      const data = await res.json();
-      setNewRawKey(data.rawKey);
+      const rawKey = generateApiKey();
+      const prefix = rawKey.substring(0, 8);
+      const hash = await hashKeyBrowser(rawKey);
+
+      const { error: insertErr } = await supabase
+        .from('api_keys')
+        .insert({
+          user_id: user.id,
+          name: newKeyName.trim(),
+          key_hash: hash,
+          key_prefix: prefix,
+          permissions: newKeyPerms,
+        });
+
+      if (insertErr) throw insertErr;
+
+      setNewRawKey(rawKey);
       setShowCreate(false);
       setNewKeyName('');
       setNewKeyPerms(['read', 'write']);
@@ -95,15 +124,8 @@ export const AdminSettingsTab: React.FC = () => {
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Revoke API key "${name}"? Any integrations using it will stop working.`)) return;
     try {
-      const res = await fetch(`${baseUrl}/api/keys`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session?.access_token}`,
-        },
-        body: JSON.stringify({ id }),
-      });
-      if (!res.ok) throw new Error(await res.text());
+      const { error: delErr } = await supabase.from('api_keys').delete().eq('id', id);
+      if (delErr) throw delErr;
       fetchKeys();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to delete key');
@@ -157,6 +179,12 @@ export const AdminSettingsTab: React.FC = () => {
                 <Copy className="h-3.5 w-3.5" />
               </Button>
             </div>
+            {baseUrl.includes('localhost') && (
+              <p className="text-xs text-amber-500">
+                ⚠ The MCP endpoint only works on the deployed Vercel URL, not localhost.
+                Use your production URL when configuring Claude.
+              </p>
+            )}
           </div>
 
           <details className="text-sm">

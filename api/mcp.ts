@@ -28,42 +28,34 @@ interface ApiKeyRecord {
 async function validateApiKey(
   apiKey: string
 ): Promise<{ valid: boolean; permissions: string[]; error?: string }> {
-  const supabase = getSupabase();
-  const prefix = apiKey.substring(0, 8);
-  const hash = hashKey(apiKey);
+  try {
+    const supabase = getSupabase();
+    const hash = hashKey(apiKey);
 
-  const { data, error } = await supabase
-    .from('api_keys')
-    .select('id, user_id, permissions, is_active')
-    .eq('key_prefix', prefix);
+    const { data: match, error } = await supabase
+      .from('api_keys')
+      .select('id, user_id, permissions, is_active')
+      .eq('key_hash', hash)
+      .eq('is_active', true)
+      .single();
 
-  if (error || !data || data.length === 0) {
-    return { valid: false, permissions: [], error: 'Invalid API key' };
+    if (error || !match) {
+      return { valid: false, permissions: [], error: 'Invalid or revoked API key' };
+    }
+
+    const record = match as ApiKeyRecord;
+
+    // Update last_used_at (fire and forget)
+    supabase
+      .from('api_keys')
+      .update({ last_used_at: new Date().toISOString() })
+      .eq('id', record.id)
+      .then(() => {});
+
+    return { valid: true, permissions: record.permissions };
+  } catch (err) {
+    return { valid: false, permissions: [], error: 'Authentication error' };
   }
-
-  const match = (data as ApiKeyRecord[]).find(
-    (k) => hashKey(apiKey) === hash && k.is_active
-  );
-
-  // We need to verify by hash — query the hash column
-  const { data: exactMatch } = await supabase
-    .from('api_keys')
-    .select('id, user_id, permissions, is_active')
-    .eq('key_hash', hash)
-    .eq('is_active', true)
-    .single();
-
-  if (!exactMatch) {
-    return { valid: false, permissions: [], error: 'Invalid or revoked API key' };
-  }
-
-  // Update last_used_at
-  await supabase
-    .from('api_keys')
-    .update({ last_used_at: new Date().toISOString() })
-    .eq('id', (exactMatch as ApiKeyRecord).id);
-
-  return { valid: true, permissions: (exactMatch as ApiKeyRecord).permissions };
 }
 
 // ---- MCP Tool definitions ----
@@ -839,61 +831,67 @@ async function handleMcpRequest(
 // ---- Vercel handler ----
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // CORS headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  try {
+    // CORS headers
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+    if (req.method === 'OPTIONS') {
+      return res.status(200).end();
+    }
+
+    // GET = SSE session initialization (not needed for stateless, but required by spec)
+    if (req.method === 'GET') {
+      return res.status(405).json({ error: 'This MCP server uses stateless HTTP transport. Send POST requests.' });
+    }
+
+    if (req.method === 'DELETE') {
+      // Session termination — no-op for stateless
+      return res.status(200).json({ ok: true });
+    }
+
+    if (req.method !== 'POST') {
+      return res.status(405).json({ error: 'Method not allowed' });
+    }
+
+    // Authenticate
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json(
+        jsonRpcError(undefined, -32000, 'Missing Authorization header. Use: Bearer <api_key>')
+      );
+    }
+
+    const apiKey = authHeader.slice(7);
+    const { valid, permissions, error: authError } = await validateApiKey(apiKey);
+
+    if (!valid) {
+      return res.status(401).json(
+        jsonRpcError(undefined, -32000, authError || 'Authentication failed')
+      );
+    }
+
+    // Parse JSON-RPC request(s)
+    const body = req.body;
+    if (!body) {
+      return res.status(400).json(jsonRpcError(undefined, -32700, 'Parse error: empty body'));
+    }
+
+    // Handle batch requests
+    if (Array.isArray(body)) {
+      const results = await Promise.all(
+        body.map((request: JsonRpcRequest) => handleMcpRequest(request, permissions))
+      );
+      return res.status(200).json(results);
+    }
+
+    // Single request
+    const result = await handleMcpRequest(body as JsonRpcRequest, permissions);
+    return res.status(200).json(result);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Internal server error';
+    console.error('MCP handler error:', err);
+    return res.status(500).json(jsonRpcError(undefined, -32603, message));
   }
-
-  // GET = SSE session initialization (not needed for stateless, but required by spec)
-  if (req.method === 'GET') {
-    return res.status(405).json({ error: 'This MCP server uses stateless HTTP transport. Send POST requests.' });
-  }
-
-  if (req.method === 'DELETE') {
-    // Session termination — no-op for stateless
-    return res.status(200).json({ ok: true });
-  }
-
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  // Authenticate
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json(
-      jsonRpcError(undefined, -32000, 'Missing Authorization header. Use: Bearer <api_key>')
-    );
-  }
-
-  const apiKey = authHeader.slice(7);
-  const { valid, permissions, error: authError } = await validateApiKey(apiKey);
-
-  if (!valid) {
-    return res.status(401).json(
-      jsonRpcError(undefined, -32000, authError || 'Authentication failed')
-    );
-  }
-
-  // Parse JSON-RPC request(s)
-  const body = req.body;
-  if (!body) {
-    return res.status(400).json(jsonRpcError(undefined, -32700, 'Parse error: empty body'));
-  }
-
-  // Handle batch requests
-  if (Array.isArray(body)) {
-    const results = await Promise.all(
-      body.map((request: JsonRpcRequest) => handleMcpRequest(request, permissions))
-    );
-    return res.status(200).json(results);
-  }
-
-  // Single request
-  const result = await handleMcpRequest(body as JsonRpcRequest, permissions);
-  return res.status(200).json(result);
 }
