@@ -12,7 +12,7 @@ export interface ChapterCardProps {
 export const ChapterCard: React.FC<ChapterCardProps> = ({ chapter, index }) => {
   return (
     <Link
-      to={`/subjects/${chapter.subjectId}/${chapter.id}`}
+      to={`/subjects/${chapter.subjectSlug}/${chapter.slug}`}
       className="block group"
     >
       <Card className="hover:border-primary/50 hover:shadow-md transition-all duration-200">

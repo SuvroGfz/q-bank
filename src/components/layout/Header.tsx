@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, Sun, Moon, BookOpen, Sparkles, User as UserIcon, LogIn, LogOut } from 'lucide-react';
+import { Menu, Sun, Moon, BookOpen, LogOut, Shield } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -11,7 +11,11 @@ export interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onToggleMobileSidebar }) => {
   const { theme, toggleTheme } = useTheme();
-  const { user, isAuthenticated, login, logout } = useAuth();
+  const { user, isAdmin, signOut } = useAuth();
+
+  const displayName = user?.user_metadata?.full_name || user?.email || 'User';
+  const avatarUrl = user?.user_metadata?.avatar_url;
+  const initials = displayName[0]?.toUpperCase() || 'U';
 
   return (
     <header className="fixed top-0 left-0 right-0 z-40 border-b border-border bg-card/80 backdrop-blur-md transition-colors">
@@ -60,35 +64,43 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileSidebar }) => {
             )}
           </Button>
 
-          {/* Auth Button (Stub for future OAuth) */}
-          {isAuthenticated && user ? (
-            <div className="flex items-center gap-2 pl-2 border-l border-border">
+          {/* User info + Sign out */}
+          <div className="flex items-center gap-2 pl-2 border-l border-border">
+            {isAdmin && (
+              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <Shield className="h-3 w-3" />
+                Admin
+              </span>
+            )}
+
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="h-8 w-8 rounded-full ring-1 ring-border"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-xs ring-1 ring-primary/20">
-                {user.displayName?.[0] || 'U'}
+                {initials}
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={logout}
-                className="hidden sm:inline-flex text-xs text-muted-foreground hover:text-destructive gap-1"
-                title="Sign out stub"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Logout</span>
-              </Button>
-            </div>
-          ) : (
+            )}
+
+            <span className="hidden sm:inline text-xs text-foreground font-medium max-w-[120px] truncate">
+              {displayName}
+            </span>
+
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
-              onClick={login}
-              className="text-xs gap-1.5 hidden sm:inline-flex"
-              title="Simulate OAuth sign-in"
+              onClick={signOut}
+              className="text-xs text-muted-foreground hover:text-destructive gap-1"
+              title="Sign out"
             >
-              <LogIn className="h-3.5 w-3.5 text-primary" />
-              <span>Sign In</span>
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Logout</span>
             </Button>
-          )}
+          </div>
         </div>
       </div>
     </header>

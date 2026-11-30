@@ -1,57 +1,93 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import type { User, AuthContextType } from '../types';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import type { User, Session } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const ADMIN_EMAILS = [
+  'gazisn870@gmail.com',
+  'gfzs.mac.870.1@gmail.com',
+  'gfzs.s23u.1@gmail.com',
+];
 
-const AUTH_STORAGE_KEY = 'qbank_user_stub';
+interface AuthContextType {
+  user: User | null;
+  session: Session | null;
+  isAuthenticated: boolean;
+  isAdmin: boolean;
+  loading: boolean;
+  signInWithGoogleToken: (credential: string) => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType>({
+  user: null,
+  session: null,
+  isAuthenticated: false,
+  isAdmin: false,
+  loading: true,
+  signInWithGoogleToken: async () => {},
+  signOut: async () => {},
+});
+
+export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      const stored = localStorage.getItem(AUTH_STORAGE_KEY);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      setLoading(false);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        setLoading(false);
+      }
+    );
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const signInWithGoogleToken = async (credential: string) => {
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: 'google',
+      token: credential,
+    });
+    if (error) {
+      console.error('Google sign-in error:', error.message);
+      throw error;
     }
-  });
-
-  // Future OAuth Integration Point:
-  // When adding OAuth (e.g. Supabase Auth or Google OAuth),
-  // replace this simulated login/logout with OAuth provider redirect/popup calls.
-  const login = async () => {
-    const demoUser: User = {
-      uid: 'demo-user-1',
-      displayName: 'Guest Scholar',
-      email: 'scholar@qbank.local',
-      photoURL: null,
-    };
-    setUser(demoUser);
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(demoUser));
   };
 
-  const logout = async () => {
-    setUser(null);
-    localStorage.removeItem(AUTH_STORAGE_KEY);
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      console.error('Sign-out error:', error.message);
+      throw error;
+    }
   };
+
+  const isAuthenticated = !!session;
+  const isAdmin = !!user?.email && ADMIN_EMAILS.includes(user.email);
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        isAuthenticated: !!user,
-        login,
-        logout,
+        session,
+        isAuthenticated,
+        isAdmin,
+        loading,
+        signInWithGoogleToken,
+        signOut,
       }}
     >
       {children}
     </AuthContext.Provider>
   );
 };
-
-export function useAuth(): AuthContextType {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-}

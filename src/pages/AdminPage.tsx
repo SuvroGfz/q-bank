@@ -1,0 +1,482 @@
+import React, { useState, useEffect } from 'react';
+import { Navigate } from 'react-router-dom';
+import {
+  Plus,
+  Trash2,
+  ChevronRight,
+  ChevronDown,
+  BookOpen,
+  Layers,
+  FileText,
+  Save,
+  X,
+  ArrowLeft,
+  Shield,
+} from 'lucide-react';
+import { PageShell, PageHeader } from '../components/ui/PageShell';
+import { Card, CardContent } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { useAuth } from '../contexts/AuthContext';
+import { supabase } from '../lib/supabase';
+import {
+  createSubject, deleteSubject,
+  createChapter, deleteChapter,
+  createSubchapter, deleteSubchapter,
+  createQuestion, deleteQuestion,
+  createFormula, deleteFormula,
+  upsertTheory,
+} from '../data/admin';
+
+// ---- Reusable form field ----
+const Field: React.FC<{
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+  required?: boolean;
+}> = ({ label, value, onChange, placeholder, multiline, required }) => (
+  <div className="space-y-1">
+    <label className="text-xs font-medium text-muted-foreground">{label}</label>
+    {multiline ? (
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        rows={5}
+        required={required}
+        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 resize-y"
+      />
+    ) : (
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        required={required}
+        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+      />
+    )}
+  </div>
+);
+
+// ---- Toast ----
+const Toast: React.FC<{ message: string; type: 'success' | 'error'; onClose: () => void }> = ({
+  message, type, onClose,
+}) => (
+  <div className={`fixed bottom-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2
+    ${type === 'success' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
+    {message}
+    <button onClick={onClose} className="ml-2 hover:opacity-80 cursor-pointer"><X className="h-4 w-4" /></button>
+  </div>
+);
+
+// ---- Main Admin Page ----
+export const AdminPage: React.FC = () => {
+  const { isAdmin } = useAuth();
+
+  const [subjects, setSubjects] = useState<any[]>([]);
+  const [chapters, setChapters] = useState<any[]>([]);
+  const [subchapters, setSubchapters] = useState<any[]>([]);
+  const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
+  const [expandedChapter, setExpandedChapter] = useState<string | null>(null);
+  const [expandedSubchapter, setExpandedSubchapter] = useState<string | null>(null);
+
+  // Forms
+  const [showForm, setShowForm] = useState<string | null>(null); // 'subject' | 'chapter' | 'subchapter' | 'question' | 'formula' | 'theory'
+  const [formParentId, setFormParentId] = useState<string>('');
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  // Form fields
+  const [formData, setFormData] = useState<Record<string, string>>({});
+
+  if (!isAdmin) return <Navigate to="/" replace />;
+
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const loadSubjects = async () => {
+    const { data } = await supabase.from('subjects').select('*').order('order');
+    setSubjects(data || []);
+  };
+
+  const loadChapters = async (subjectId: string) => {
+    const { data } = await supabase.from('chapters').select('*').eq('subject_id', subjectId).order('order');
+    setChapters(data || []);
+  };
+
+  const loadSubchapters = async (chapterId: string) => {
+    const { data } = await supabase.from('subchapters').select('*').eq('chapter_id', chapterId).order('order');
+    setSubchapters(data || []);
+  };
+
+  // Load on mount
+  useEffect(() => { loadSubjects(); }, []);
+
+  const resetForm = () => {
+    setShowForm(null);
+    setFormData({});
+    setFormParentId('');
+  };
+
+  const handleCreateSubject = async () => {
+    try {
+      await createSubject({
+        slug: formData.slug || formData.name?.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') || '',
+        name: formData.name || '',
+        description: formData.description || '',
+        icon: formData.icon || '📚',
+        order: parseInt(formData.order || '0'),
+      });
+      showToast('Subject created!');
+      resetForm();
+      loadSubjects();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to create subject', 'error');
+    }
+  };
+
+  const handleCreateChapter = async () => {
+    try {
+      await createChapter({
+        subject_id: formParentId,
+        slug: formData.slug || formData.name?.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') || '',
+        name: formData.name || '',
+        description: formData.description || '',
+        order: parseInt(formData.order || '0'),
+      });
+      showToast('Chapter created!');
+      resetForm();
+      loadChapters(formParentId);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to create chapter', 'error');
+    }
+  };
+
+  const handleCreateSubchapter = async () => {
+    try {
+      await createSubchapter({
+        chapter_id: formParentId,
+        slug: formData.slug || formData.name?.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') || '',
+        name: formData.name || '',
+        description: formData.description || '',
+        order: parseInt(formData.order || '0'),
+      });
+      showToast('Subchapter created!');
+      resetForm();
+      loadSubchapters(formParentId);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to create subchapter', 'error');
+    }
+  };
+
+  const handleCreateQuestion = async () => {
+    try {
+      await createQuestion({
+        subchapter_id: formParentId,
+        order: parseInt(formData.order || '1'),
+        difficulty: (formData.difficulty as 'easy' | 'medium' | 'hard') || 'medium',
+        question_text: formData.question_text || '',
+        answer_text: formData.answer_text || '',
+        solution_text: formData.solution_text || '',
+        tags: formData.tags ? formData.tags.split(',').map((t) => t.trim()) : [],
+      });
+      showToast('Question created!');
+      resetForm();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to create question', 'error');
+    }
+  };
+
+  const handleCreateFormula = async () => {
+    try {
+      await createFormula({
+        subchapter_id: formParentId,
+        name: formData.name || '',
+        latex: formData.latex || '',
+        description: formData.description || '',
+        order: parseInt(formData.order || '0'),
+      });
+      showToast('Formula created!');
+      resetForm();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to create formula', 'error');
+    }
+  };
+
+  const handleSaveTheory = async () => {
+    try {
+      await upsertTheory(formParentId, formData.content || '');
+      showToast('Theory saved!');
+      resetForm();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to save theory', 'error');
+    }
+  };
+
+  const handleDelete = async (table: string, id: string, label: string) => {
+    if (!confirm(`Delete "${label}"? This will also delete all nested content.`)) return;
+    try {
+      if (table === 'subjects') { await deleteSubject(id); loadSubjects(); }
+      else if (table === 'chapters') { await deleteChapter(id); if (expandedSubject) loadChapters(expandedSubject); }
+      else if (table === 'subchapters') { await deleteSubchapter(id); if (expandedChapter) loadSubchapters(expandedChapter); }
+      else if (table === 'questions') { await deleteQuestion(id); }
+      else if (table === 'formulas') { await deleteFormula(id); }
+      showToast(`Deleted "${label}"`);
+    } catch (err: any) {
+      showToast(err.message || 'Delete failed', 'error');
+    }
+  };
+
+  const openForm = (type: string, parentId: string = '') => {
+    setShowForm(type);
+    setFormParentId(parentId);
+    setFormData({});
+  };
+
+  const setField = (key: string, value: string) =>
+    setFormData((prev) => ({ ...prev, [key]: value }));
+
+  return (
+    <PageShell>
+      <PageHeader
+        title="Admin Panel"
+        subtitle="Create and manage subjects, chapters, topics, and questions"
+        icon={<Shield className="h-6 w-6 text-amber-500" />}
+      />
+
+      {/* Subject list */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-foreground">Subjects</h2>
+          <Button size="sm" variant="primary" onClick={() => openForm('subject')} className="gap-1.5 text-xs">
+            <Plus className="h-3.5 w-3.5" /> New Subject
+          </Button>
+        </div>
+
+        {subjects.map((s) => (
+          <Card key={s.id}>
+            <CardContent className="p-4 pt-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <button
+                  onClick={() => {
+                    const next = expandedSubject === s.id ? null : s.id;
+                    setExpandedSubject(next);
+                    if (next) loadChapters(next);
+                  }}
+                  className="flex items-center gap-2 text-left cursor-pointer"
+                >
+                  {expandedSubject === s.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                  <span className="text-lg select-none">{s.icon}</span>
+                  <span className="font-semibold text-foreground">{s.name}</span>
+                  <span className="text-xs text-muted-foreground">/{s.slug}</span>
+                </button>
+                <Button size="sm" variant="ghost" onClick={() => handleDelete('subjects', s.id, s.name)}
+                  className="text-red-500 hover:text-red-600 hover:bg-red-500/10">
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+
+              {/* Chapters under this subject */}
+              {expandedSubject === s.id && (
+                <div className="ml-6 space-y-2 border-l-2 border-primary/20 pl-4">
+                  <Button size="sm" variant="outline" onClick={() => openForm('chapter', s.id)} className="gap-1.5 text-xs">
+                    <Plus className="h-3 w-3" /> New Chapter
+                  </Button>
+
+                  {chapters.map((ch) => (
+                    <div key={ch.id} className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <button
+                          onClick={() => {
+                            const next = expandedChapter === ch.id ? null : ch.id;
+                            setExpandedChapter(next);
+                            if (next) loadSubchapters(next);
+                          }}
+                          className="flex items-center gap-2 text-left cursor-pointer"
+                        >
+                          {expandedChapter === ch.id ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                          <Layers className="h-3.5 w-3.5 text-primary" />
+                          <span className="text-sm font-medium text-foreground">{ch.name}</span>
+                          <span className="text-xs text-muted-foreground">/{ch.slug}</span>
+                        </button>
+                        <Button size="sm" variant="ghost" onClick={() => handleDelete('chapters', ch.id, ch.name)}
+                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0">
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+
+                      {/* Subchapters under this chapter */}
+                      {expandedChapter === ch.id && (
+                        <div className="ml-5 space-y-2 border-l-2 border-amber-500/20 pl-4">
+                          <div className="flex gap-1.5">
+                            <Button size="sm" variant="outline" onClick={() => openForm('subchapter', ch.id)} className="gap-1 text-[11px]">
+                              <Plus className="h-3 w-3" /> Topic
+                            </Button>
+                          </div>
+
+                          {subchapters.map((sc) => (
+                            <div key={sc.id} className="space-y-1">
+                              <div className="flex items-center justify-between">
+                                <button
+                                  onClick={() => setExpandedSubchapter(expandedSubchapter === sc.id ? null : sc.id)}
+                                  className="flex items-center gap-2 text-left cursor-pointer"
+                                >
+                                  {expandedSubchapter === sc.id ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                                  <FileText className="h-3.5 w-3.5 text-amber-500" />
+                                  <span className="text-sm text-foreground">{sc.name}</span>
+                                </button>
+                                <Button size="sm" variant="ghost" onClick={() => handleDelete('subchapters', sc.id, sc.name)}
+                                  className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0">
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </div>
+
+                              {expandedSubchapter === sc.id && (
+                                <div className="ml-5 flex gap-1.5 flex-wrap">
+                                  <Button size="sm" variant="outline" onClick={() => openForm('question', sc.id)} className="gap-1 text-[11px]">
+                                    <Plus className="h-3 w-3" /> Question
+                                  </Button>
+                                  <Button size="sm" variant="outline" onClick={() => openForm('formula', sc.id)} className="gap-1 text-[11px]">
+                                    <Plus className="h-3 w-3" /> Formula
+                                  </Button>
+                                  <Button size="sm" variant="outline" onClick={() => openForm('theory', sc.id)} className="gap-1 text-[11px]">
+                                    <Plus className="h-3 w-3" /> Theory
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* ---- Modal Form ---- */}
+      {showForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <Card className="w-full max-w-lg max-h-[85vh] overflow-y-auto">
+            <CardContent className="p-6 pt-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-bold text-foreground capitalize">
+                  New {showForm}
+                </h3>
+                <Button variant="ghost" size="icon" onClick={resetForm}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+
+              {/* Subject form */}
+              {showForm === 'subject' && (
+                <>
+                  <Field label="Name" value={formData.name || ''} onChange={(v) => setField('name', v)} placeholder="e.g. Mathematics" required />
+                  <Field label="Slug (URL-safe)" value={formData.slug || ''} onChange={(v) => setField('slug', v)} placeholder="e.g. mathematics (auto-generated if empty)" />
+                  <Field label="Description" value={formData.description || ''} onChange={(v) => setField('description', v)} placeholder="Short description" multiline />
+                  <Field label="Icon (emoji)" value={formData.icon || ''} onChange={(v) => setField('icon', v)} placeholder="📐" />
+                  <Field label="Order" value={formData.order || ''} onChange={(v) => setField('order', v)} placeholder="1" />
+                  <Button variant="primary" onClick={handleCreateSubject} className="w-full gap-2">
+                    <Save className="h-4 w-4" /> Create Subject
+                  </Button>
+                </>
+              )}
+
+              {/* Chapter form */}
+              {showForm === 'chapter' && (
+                <>
+                  <Field label="Name" value={formData.name || ''} onChange={(v) => setField('name', v)} placeholder="e.g. Algebra & Polynomials" required />
+                  <Field label="Slug" value={formData.slug || ''} onChange={(v) => setField('slug', v)} placeholder="e.g. algebra (auto-generated if empty)" />
+                  <Field label="Description" value={formData.description || ''} onChange={(v) => setField('description', v)} placeholder="Short description" multiline />
+                  <Field label="Order" value={formData.order || ''} onChange={(v) => setField('order', v)} placeholder="1" />
+                  <Button variant="primary" onClick={handleCreateChapter} className="w-full gap-2">
+                    <Save className="h-4 w-4" /> Create Chapter
+                  </Button>
+                </>
+              )}
+
+              {/* Subchapter form */}
+              {showForm === 'subchapter' && (
+                <>
+                  <Field label="Name" value={formData.name || ''} onChange={(v) => setField('name', v)} placeholder="e.g. Quadratic Equations" required />
+                  <Field label="Slug" value={formData.slug || ''} onChange={(v) => setField('slug', v)} placeholder="e.g. quadratic-equations" />
+                  <Field label="Description" value={formData.description || ''} onChange={(v) => setField('description', v)} placeholder="Short description" multiline />
+                  <Field label="Order" value={formData.order || ''} onChange={(v) => setField('order', v)} placeholder="1" />
+                  <Button variant="primary" onClick={handleCreateSubchapter} className="w-full gap-2">
+                    <Save className="h-4 w-4" /> Create Topic
+                  </Button>
+                </>
+              )}
+
+              {/* Question form */}
+              {showForm === 'question' && (
+                <>
+                  <Field label="Question (Markdown + LaTeX)" value={formData.question_text || ''} onChange={(v) => setField('question_text', v)}
+                    placeholder="Solve: $$2x^2 - 7x + 3 = 0$$" multiline required />
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-muted-foreground">Difficulty</label>
+                    <select
+                      value={formData.difficulty || 'medium'}
+                      onChange={(e) => setField('difficulty', e.target.value)}
+                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                    >
+                      <option value="easy">Easy</option>
+                      <option value="medium">Medium</option>
+                      <option value="hard">Hard</option>
+                    </select>
+                  </div>
+                  <Field label="Answer (short)" value={formData.answer_text || ''} onChange={(v) => setField('answer_text', v)}
+                    placeholder="$x = 3$ or $x = 1/2$" multiline />
+                  <Field label="Solution (step-by-step, Markdown + LaTeX)" value={formData.solution_text || ''} onChange={(v) => setField('solution_text', v)}
+                    placeholder="**Step 1:** ..." multiline />
+                  <Field label="Tags (comma-separated)" value={formData.tags || ''} onChange={(v) => setField('tags', v)}
+                    placeholder="quadratic, algebra, factoring" />
+                  <Field label="Order" value={formData.order || ''} onChange={(v) => setField('order', v)} placeholder="1" />
+                  <Button variant="primary" onClick={handleCreateQuestion} className="w-full gap-2">
+                    <Save className="h-4 w-4" /> Create Question
+                  </Button>
+                </>
+              )}
+
+              {/* Formula form */}
+              {showForm === 'formula' && (
+                <>
+                  <Field label="Name" value={formData.name || ''} onChange={(v) => setField('name', v)} placeholder="e.g. Quadratic Formula" required />
+                  <Field label="LaTeX" value={formData.latex || ''} onChange={(v) => setField('latex', v)}
+                    placeholder="x = \dfrac{-b \pm \sqrt{b^2 - 4ac}}{2a}" required />
+                  <Field label="Description" value={formData.description || ''} onChange={(v) => setField('description', v)} placeholder="General solution for ax² + bx + c = 0" />
+                  <Field label="Order" value={formData.order || ''} onChange={(v) => setField('order', v)} placeholder="1" />
+                  <Button variant="primary" onClick={handleCreateFormula} className="w-full gap-2">
+                    <Save className="h-4 w-4" /> Create Formula
+                  </Button>
+                </>
+              )}
+
+              {/* Theory form */}
+              {showForm === 'theory' && (
+                <>
+                  <Field label="Content (Markdown + LaTeX)" value={formData.content || ''} onChange={(v) => setField('content', v)}
+                    placeholder="## Quadratic Equations&#10;&#10;A **quadratic equation** is..." multiline required />
+                  <p className="text-xs text-muted-foreground">
+                    Supports full Markdown with LaTeX math. Use $...$ for inline and $$...$$ for display math.
+                  </p>
+                  <Button variant="primary" onClick={handleSaveTheory} className="w-full gap-2">
+                    <Save className="h-4 w-4" /> Save Theory
+                  </Button>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+    </PageShell>
+  );
+};

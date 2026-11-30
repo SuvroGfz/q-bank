@@ -10,7 +10,7 @@ export interface SubjectCardProps {
 
 export const SubjectCard: React.FC<SubjectCardProps> = ({ subject }) => {
   return (
-    <Link to={`/subjects/${subject.id}`} className="block group h-full">
+    <Link to={`/subjects/${subject.slug}`} className="block group h-full">
       <Card className="h-full flex flex-col justify-between hover:shadow-lg hover:border-primary/50 hover:-translate-y-1 transition-all duration-300">
         <CardContent className="p-6 pt-6 space-y-4 flex-1">
           <div className="flex items-start justify-between gap-3">

@@ -1,33 +1,105 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   BookOpen,
   ArrowLeft,
   HelpCircle,
-  Download,
-  FileCode,
-  FileText,
-  Sparkles,
+  ChevronRight,
+  FileQuestion,
+  Lightbulb,
+  Calculator,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { Breadcrumb } from '../components/common/Breadcrumb';
-import { QuestionList } from '../components/question/QuestionList';
-import { MathTypeSection } from '../components/chapter/MathTypeSection';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
-import { useSubjects } from '../hooks/useSubjects';
-import { downloadChapterJson, downloadQuestionTemplate } from '../lib/jsonExport';
+import { Card, CardContent } from '../components/ui/Card';
+import { PageSkeleton } from '../components/ui/LoadingSkeleton';
+import { useAsync } from '../hooks/useAsync';
+import { getChapterBySlug, getSubchaptersForChapter } from '../data';
+import type { SubchapterMeta } from '../types';
+
+const SubchapterCard: React.FC<{ sc: SubchapterMeta; index: number }> = ({ sc, index }) => (
+  <Link
+    to={`/subjects/${sc.subjectSlug}/${sc.chapterSlug}/${sc.slug}`}
+    className="block group"
+  >
+    <Card className="hover:border-primary/50 hover:shadow-md transition-all duration-200">
+      <CardContent className="p-5 pt-5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-sm ring-1 ring-primary/20 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+            {index + 1}
+          </div>
+
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold text-foreground group-hover:text-primary transition-colors truncate">
+              {sc.name}
+            </h3>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 line-clamp-1">
+              {sc.description}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {sc.hasTheory && (
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+              <Lightbulb className="h-3 w-3" />
+              Theory
+            </span>
+          )}
+          {sc.formulaCount > 0 && (
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+              <Calculator className="h-3 w-3" />
+              {sc.formulaCount} Formulas
+            </span>
+          )}
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
+            <FileQuestion className="h-3.5 w-3.5 text-primary" />
+            {sc.questionCount} {sc.questionCount === 1 ? 'Question' : 'Questions'}
+          </span>
+
+          <div className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
+            <ChevronRight className="h-5 w-5 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  </Link>
+);
 
 export const ChapterPage: React.FC = () => {
-  const { subjectId, chapterId } = useParams<{ subjectId: string; chapterId: string }>();
-  const { getChapter } = useSubjects();
+  const { subjectId, chapterId } = useParams<{
+    subjectId: string;
+    chapterId: string;
+  }>();
 
-  const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
-  const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
+  const { data: chapterData, loading: loadingChapter } = useAsync(
+    () =>
+      subjectId && chapterId
+        ? getChapterBySlug(subjectId, chapterId)
+        : Promise.resolve(null),
+    [subjectId, chapterId]
+  );
 
-  const data = subjectId && chapterId ? getChapter(subjectId, chapterId) : undefined;
+  const { data: subchapters, loading: loadingSubs } = useAsync(
+    () =>
+      subjectId && chapterId
+        ? getSubchaptersForChapter(subjectId, chapterId)
+        : Promise.resolve([]),
+    [subjectId, chapterId]
+  );
 
-  if (!data) {
+  if (loadingChapter || loadingSubs) {
+    return (
+      <PageShell>
+        <PageSkeleton />
+      </PageShell>
+    );
+  }
+
+  if (!chapterData) {
     return (
       <PageShell>
         <Breadcrumb
@@ -44,7 +116,8 @@ export const ChapterPage: React.FC = () => {
             {
               label: 'Return to Subject',
               icon: ArrowLeft,
-              onClick: () => window.location.assign(`/subjects/${subjectId || ''}`),
+              onClick: () =>
+                window.location.assign(`/subjects/${subjectId || ''}`),
               variant: 'primary',
             },
           ]}
@@ -53,64 +126,39 @@ export const ChapterPage: React.FC = () => {
     );
   }
 
-  const { subject, chapter } = data;
+  const { subject, chapter } = chapterData;
+  const totalQuestions = (subchapters || []).reduce(
+    (sum, sc) => sum + sc.questionCount,
+    0
+  );
 
-  const handleDownloadChapter = () => {
-    downloadChapterJson(subject, chapter);
-    setDownloadSuccess('Downloaded chapter JSON!');
-    setTimeout(() => setDownloadSuccess(null), 3000);
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    show: { opacity: 1, transition: { staggerChildren: 0.05 } },
   };
-
-  const handleDownloadTemplate = () => {
-    downloadQuestionTemplate(chapter.name);
-    setDownloadSuccess('Downloaded blank question template!');
-    setTimeout(() => setDownloadSuccess(null), 3000);
+  const itemVariants = {
+    hidden: { opacity: 0, y: 10 },
+    show: { opacity: 1, y: 0, transition: { duration: 0.25 } },
   };
 
   return (
     <PageShell>
-      {/* Breadcrumb navigation */}
+      {/* Breadcrumb */}
       <Breadcrumb
         items={[
-          { label: subject.name, to: `/subjects/${subject.id}` },
+          { label: subject.name, to: `/subjects/${subject.slug}` },
           { label: chapter.name },
         ]}
       />
 
-      {/* Header with Back button & Download Actions */}
+      {/* Header */}
       <PageHeader
         title={chapter.name}
-        subtitle={chapter.description}
+        subtitle={chapter.description || ''}
         icon={<span className="text-2xl select-none">{subject.icon}</span>}
       >
         <div className="flex flex-wrap items-center gap-2">
-          {/* Download Chapter JSON */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleDownloadChapter}
-            className="gap-1.5 text-xs"
-            title="Download full JSON data for this chapter"
-            aria-label="Download chapter questions JSON file"
-          >
-            <Download className="h-3.5 w-3.5 text-primary" />
-            <span>Export JSON</span>
-          </Button>
-
-          {/* Download Blank Template */}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleDownloadTemplate}
-            className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-            title="Download a clean JSON template to add new questions"
-            aria-label="Download question upload JSON template"
-          >
-            <FileCode className="h-3.5 w-3.5" />
-            <span>Sample Template</span>
-          </Button>
-
-          <Link to={`/subjects/${subject.id}`}>
+          <Link to={`/subjects/${subject.slug}`}>
             <Button variant="outline" size="sm" className="gap-1.5 text-xs">
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Back to {subject.name}</span>
@@ -119,34 +167,51 @@ export const ChapterPage: React.FC = () => {
         </div>
       </PageHeader>
 
-      {/* Download confirmation toast */}
-      {downloadSuccess && (
-        <div
-          role="status"
-          className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center justify-between animate-fade-in"
-        >
-          <span>✅ {downloadSuccess}</span>
-        </div>
-      )}
-
-      {/* Math Types Categorization Section */}
-      {chapter.mathTypes && chapter.mathTypes.length > 0 && (
-        <MathTypeSection
-          mathTypes={chapter.mathTypes}
-          questions={chapter.questions}
-          selectedTypeId={selectedTypeId}
-          onSelectType={setSelectedTypeId}
+      {/* Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+        <StatCard
+          label="Topics"
+          value={(subchapters || []).length}
+          icon={BookOpen}
+          subtext={`In ${chapter.name}`}
+          color="primary"
         />
-      )}
+        <StatCard
+          label="Practice Questions"
+          value={totalQuestions}
+          icon={FileQuestion}
+          subtext="With step-by-step solutions"
+          color="secondary"
+        />
+      </div>
 
-      {/* Serial Question List with Toggles & Filters */}
-      <QuestionList
-        questions={chapter.questions}
-        chapterName={chapter.name}
-        mathTypes={chapter.mathTypes || []}
-        selectedTypeId={selectedTypeId}
-        onClearTypeFilter={() => setSelectedTypeId(null)}
-      />
+      {/* Subchapter List */}
+      <div className="space-y-4">
+        <h2 className="text-lg font-bold text-foreground">Topics</h2>
+        {(subchapters || []).length > 0 ? (
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            animate="show"
+            className="space-y-3"
+          >
+            {(subchapters || []).map((sc, index) => (
+              <motion.div key={sc.id} variants={itemVariants}>
+                <SubchapterCard sc={sc} index={index} />
+              </motion.div>
+            ))}
+          </motion.div>
+        ) : (
+          <EmptyState
+            icon={BookOpen}
+            title="No topics yet"
+            description="This chapter doesn't have any topics yet."
+          />
+        )}
+      </div>
     </PageShell>
   );
 };
+
+// Import StatCard for the chapter stats
+import { StatCard } from '../components/ui/StatCard';

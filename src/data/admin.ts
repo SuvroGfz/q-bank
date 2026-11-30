@@ -1,0 +1,214 @@
+import { supabase } from '../lib/supabase';
+
+// ---- Subjects ----
+
+export async function createSubject(data: {
+  slug: string;
+  name: string;
+  description: string;
+  icon: string;
+  order: number;
+}) {
+  const { data: result, error } = await supabase
+    .from('subjects')
+    .insert(data)
+    .select()
+    .single();
+  if (error) throw error;
+  return result;
+}
+
+export async function updateSubject(id: string, data: Partial<{
+  slug: string;
+  name: string;
+  description: string;
+  icon: string;
+  order: number;
+}>) {
+  const { data: result, error } = await supabase
+    .from('subjects')
+    .update(data)
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return result;
+}
+
+export async function deleteSubject(id: string) {
+  const { error } = await supabase.from('subjects').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---- Chapters ----
+
+export async function createChapter(data: {
+  subject_id: string;
+  slug: string;
+  name: string;
+  description: string;
+  order: number;
+}) {
+  const { data: result, error } = await supabase
+    .from('chapters')
+    .insert(data)
+    .select()
+    .single();
+  if (error) throw error;
+  return result;
+}
+
+export async function updateChapter(id: string, data: Partial<{
+  slug: string;
+  name: string;
+  description: string;
+  order: number;
+}>) {
+  const { data: result, error } = await supabase
+    .from('chapters')
+    .update(data)
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return result;
+}
+
+export async function deleteChapter(id: string) {
+  const { error } = await supabase.from('chapters').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---- Subchapters ----
+
+export async function createSubchapter(data: {
+  chapter_id: string;
+  slug: string;
+  name: string;
+  description: string;
+  order: number;
+}) {
+  const { data: result, error } = await supabase
+    .from('subchapters')
+    .insert(data)
+    .select()
+    .single();
+  if (error) throw error;
+  return result;
+}
+
+export async function updateSubchapter(id: string, data: Partial<{
+  slug: string;
+  name: string;
+  description: string;
+  order: number;
+}>) {
+  const { data: result, error } = await supabase
+    .from('subchapters')
+    .update(data)
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return result;
+}
+
+export async function deleteSubchapter(id: string) {
+  const { error } = await supabase.from('subchapters').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---- Theory ----
+
+export async function upsertTheory(subchapterId: string, content: string) {
+  const { data: existing } = await supabase
+    .from('theory')
+    .select('id')
+    .eq('subchapter_id', subchapterId)
+    .single();
+
+  if (existing) {
+    const { data: result, error } = await supabase
+      .from('theory')
+      .update({ content, updated_at: new Date().toISOString() })
+      .eq('id', existing.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return result;
+  } else {
+    const { data: result, error } = await supabase
+      .from('theory')
+      .insert({ subchapter_id: subchapterId, content })
+      .select()
+      .single();
+    if (error) throw error;
+    return result;
+  }
+}
+
+// ---- Formulas ----
+
+export async function createFormula(data: {
+  subchapter_id: string;
+  name: string;
+  latex: string;
+  description: string;
+  order: number;
+}) {
+  const { data: result, error } = await supabase
+    .from('formulas')
+    .insert(data)
+    .select()
+    .single();
+  if (error) throw error;
+  return result;
+}
+
+export async function deleteFormula(id: string) {
+  const { error } = await supabase.from('formulas').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---- Questions ----
+
+export async function createQuestion(data: {
+  subchapter_id: string;
+  order: number;
+  difficulty: 'easy' | 'medium' | 'hard';
+  question_text: string;
+  answer_text: string;
+  solution_text: string;
+  tags: string[];
+}) {
+  const { data: result, error } = await supabase
+    .from('questions')
+    .insert(data)
+    .select()
+    .single();
+  if (error) throw error;
+  return result;
+}
+
+export async function updateQuestion(id: string, data: Partial<{
+  order: number;
+  difficulty: 'easy' | 'medium' | 'hard';
+  question_text: string;
+  answer_text: string;
+  solution_text: string;
+  tags: string[];
+}>) {
+  const { data: result, error } = await supabase
+    .from('questions')
+    .update(data)
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return result;
+}
+
+export async function deleteQuestion(id: string) {
+  const { error } = await supabase.from('questions').delete().eq('id', id);
+  if (error) throw error;
+}
