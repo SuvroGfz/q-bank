@@ -1,0 +1,899 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createClient } from '@supabase/supabase-js';
+import { createHash } from 'crypto';
+
+// ---- Supabase admin client (uses service role key to bypass RLS) ----
+const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+function getSupabase() {
+  if (!supabaseUrl || !supabaseServiceKey) {
+    throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
+  }
+  return createClient(supabaseUrl, supabaseServiceKey);
+}
+
+// ---- API Key auth ----
+function hashKey(key: string): string {
+  return createHash('sha256').update(key).digest('hex');
+}
+
+interface ApiKeyRecord {
+  id: string;
+  user_id: string;
+  permissions: string[];
+  is_active: boolean;
+}
+
+async function validateApiKey(
+  apiKey: string
+): Promise<{ valid: boolean; permissions: string[]; error?: string }> {
+  const supabase = getSupabase();
+  const prefix = apiKey.substring(0, 8);
+  const hash = hashKey(apiKey);
+
+  const { data, error } = await supabase
+    .from('api_keys')
+    .select('id, user_id, permissions, is_active')
+    .eq('key_prefix', prefix);
+
+  if (error || !data || data.length === 0) {
+    return { valid: false, permissions: [], error: 'Invalid API key' };
+  }
+
+  const match = (data as ApiKeyRecord[]).find(
+    (k) => hashKey(apiKey) === hash && k.is_active
+  );
+
+  // We need to verify by hash — query the hash column
+  const { data: exactMatch } = await supabase
+    .from('api_keys')
+    .select('id, user_id, permissions, is_active')
+    .eq('key_hash', hash)
+    .eq('is_active', true)
+    .single();
+
+  if (!exactMatch) {
+    return { valid: false, permissions: [], error: 'Invalid or revoked API key' };
+  }
+
+  // Update last_used_at
+  await supabase
+    .from('api_keys')
+    .update({ last_used_at: new Date().toISOString() })
+    .eq('id', (exactMatch as ApiKeyRecord).id);
+
+  return { valid: true, permissions: (exactMatch as ApiKeyRecord).permissions };
+}
+
+// ---- MCP Tool definitions ----
+interface McpTool {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  requiresWrite?: boolean;
+}
+
+const MCP_TOOLS: McpTool[] = [
+  // READ tools
+  {
+    name: 'list_subjects',
+    description: 'List all subjects with their chapter and question counts',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'get_subject',
+    description: 'Get a subject by its slug',
+    inputSchema: {
+      type: 'object',
+      properties: { slug: { type: 'string', description: 'Subject slug (e.g. "mathematics")' } },
+      required: ['slug'],
+    },
+  },
+  {
+    name: 'list_chapters',
+    description: 'List all chapters for a given subject',
+    inputSchema: {
+      type: 'object',
+      properties: { subject_slug: { type: 'string', description: 'Subject slug' } },
+      required: ['subject_slug'],
+    },
+  },
+  {
+    name: 'get_chapter',
+    description: 'Get a chapter by subject slug and chapter slug',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subject_slug: { type: 'string' },
+        chapter_slug: { type: 'string' },
+      },
+      required: ['subject_slug', 'chapter_slug'],
+    },
+  },
+  {
+    name: 'list_subchapters',
+    description: 'List all subchapters (topics) for a given chapter',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subject_slug: { type: 'string' },
+        chapter_slug: { type: 'string' },
+      },
+      required: ['subject_slug', 'chapter_slug'],
+    },
+  },
+  {
+    name: 'get_subchapter_detail',
+    description: 'Get full subchapter detail including theory, formulas, and questions',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subject_slug: { type: 'string' },
+        chapter_slug: { type: 'string' },
+        subchapter_slug: { type: 'string' },
+      },
+      required: ['subject_slug', 'chapter_slug', 'subchapter_slug'],
+    },
+  },
+  {
+    name: 'get_stats',
+    description: 'Get overall statistics: total subjects, chapters, and questions',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'search_content',
+    description: 'Search questions, theory, and formulas by keyword',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search keyword' },
+        type: { type: 'string', enum: ['questions', 'theory', 'formulas', 'all'], description: 'Content type to search (default: all)' },
+      },
+      required: ['query'],
+    },
+  },
+
+  // WRITE tools
+  {
+    name: 'create_subject',
+    description: 'Create a new subject',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Subject name' },
+        slug: { type: 'string', description: 'URL-safe slug (auto-generated from name if omitted)' },
+        description: { type: 'string', description: 'Short description' },
+        icon: { type: 'string', description: 'Emoji icon (default: 📚)' },
+        order: { type: 'number', description: 'Display order (default: 0)' },
+      },
+      required: ['name'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'update_subject',
+    description: 'Update an existing subject',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Subject UUID' },
+        name: { type: 'string' },
+        slug: { type: 'string' },
+        description: { type: 'string' },
+        icon: { type: 'string' },
+        order: { type: 'number' },
+      },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'delete_subject',
+    description: 'Delete a subject and all its nested content (chapters, subchapters, questions, etc.)',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Subject UUID' } },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'create_chapter',
+    description: 'Create a new chapter under a subject',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subject_id: { type: 'string', description: 'Parent subject UUID' },
+        name: { type: 'string' },
+        slug: { type: 'string', description: 'URL-safe slug (auto-generated if omitted)' },
+        description: { type: 'string' },
+        order: { type: 'number', description: 'Display order (default: 0)' },
+      },
+      required: ['subject_id', 'name'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'update_chapter',
+    description: 'Update an existing chapter',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Chapter UUID' },
+        name: { type: 'string' },
+        slug: { type: 'string' },
+        description: { type: 'string' },
+        order: { type: 'number' },
+      },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'delete_chapter',
+    description: 'Delete a chapter and all its nested content',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Chapter UUID' } },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'create_subchapter',
+    description: 'Create a new subchapter (topic) under a chapter',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chapter_id: { type: 'string', description: 'Parent chapter UUID' },
+        name: { type: 'string' },
+        slug: { type: 'string', description: 'URL-safe slug (auto-generated if omitted)' },
+        description: { type: 'string' },
+        order: { type: 'number', description: 'Display order (default: 0)' },
+      },
+      required: ['chapter_id', 'name'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'update_subchapter',
+    description: 'Update an existing subchapter',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Subchapter UUID' },
+        name: { type: 'string' },
+        slug: { type: 'string' },
+        description: { type: 'string' },
+        order: { type: 'number' },
+      },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'delete_subchapter',
+    description: 'Delete a subchapter and all its content (theory, formulas, questions)',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Subchapter UUID' } },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'create_question',
+    description: 'Create a new question under a subchapter. Supports Markdown and LaTeX (use $...$ for inline math, $$...$$ for display math).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subchapter_id: { type: 'string', description: 'Parent subchapter UUID' },
+        question_text: { type: 'string', description: 'Question text (Markdown + LaTeX)' },
+        answer_text: { type: 'string', description: 'Short answer' },
+        solution_text: { type: 'string', description: 'Step-by-step solution (Markdown + LaTeX)' },
+        difficulty: { type: 'string', enum: ['easy', 'medium', 'hard'], description: 'Difficulty level (default: medium)' },
+        tags: { type: 'array', items: { type: 'string' }, description: 'Tags for categorization' },
+        order: { type: 'number', description: 'Display order (default: 1)' },
+      },
+      required: ['subchapter_id', 'question_text'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'update_question',
+    description: 'Update an existing question',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Question UUID' },
+        question_text: { type: 'string' },
+        answer_text: { type: 'string' },
+        solution_text: { type: 'string' },
+        difficulty: { type: 'string', enum: ['easy', 'medium', 'hard'] },
+        tags: { type: 'array', items: { type: 'string' } },
+        order: { type: 'number' },
+      },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'delete_question',
+    description: 'Delete a question',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Question UUID' } },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'create_formula',
+    description: 'Create a new formula under a subchapter',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subchapter_id: { type: 'string', description: 'Parent subchapter UUID' },
+        name: { type: 'string', description: 'Formula name (e.g. "Quadratic Formula")' },
+        latex: { type: 'string', description: 'LaTeX expression (e.g. "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}")' },
+        description: { type: 'string', description: 'Description of the formula' },
+        order: { type: 'number', description: 'Display order (default: 0)' },
+      },
+      required: ['subchapter_id', 'name', 'latex'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'update_formula',
+    description: 'Update an existing formula',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Formula UUID' },
+        name: { type: 'string' },
+        latex: { type: 'string' },
+        description: { type: 'string' },
+        order: { type: 'number' },
+      },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'delete_formula',
+    description: 'Delete a formula',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Formula UUID' } },
+      required: ['id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'save_theory',
+    description: 'Create or update theory content for a subchapter. Supports full Markdown with LaTeX.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subchapter_id: { type: 'string', description: 'Subchapter UUID' },
+        content: { type: 'string', description: 'Theory content (Markdown + LaTeX)' },
+      },
+      required: ['subchapter_id', 'content'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'delete_theory',
+    description: 'Delete theory content for a subchapter',
+    inputSchema: {
+      type: 'object',
+      properties: { subchapter_id: { type: 'string', description: 'Subchapter UUID' } },
+      required: ['subchapter_id'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'bulk_create_questions',
+    description: 'Create multiple questions at once under a subchapter',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subchapter_id: { type: 'string', description: 'Parent subchapter UUID' },
+        questions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              question_text: { type: 'string' },
+              answer_text: { type: 'string' },
+              solution_text: { type: 'string' },
+              difficulty: { type: 'string', enum: ['easy', 'medium', 'hard'] },
+              tags: { type: 'array', items: { type: 'string' } },
+              order: { type: 'number' },
+            },
+            required: ['question_text'],
+          },
+          description: 'Array of questions to create',
+        },
+      },
+      required: ['subchapter_id', 'questions'],
+    },
+    requiresWrite: true,
+  },
+];
+
+// ---- Tool execution ----
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .trim();
+}
+
+async function executeTool(
+  toolName: string,
+  args: Record<string, unknown>,
+  permissions: string[]
+): Promise<{ content: Array<{ type: string; text: string }>; isError?: boolean }> {
+  const tool = MCP_TOOLS.find((t) => t.name === toolName);
+  if (!tool) {
+    return { content: [{ type: 'text', text: `Unknown tool: ${toolName}` }], isError: true };
+  }
+
+  if (tool.requiresWrite && !permissions.includes('write')) {
+    return {
+      content: [{ type: 'text', text: 'Permission denied: this API key does not have write access' }],
+      isError: true,
+    };
+  }
+
+  const supabase = getSupabase();
+
+  try {
+    switch (toolName) {
+      // ---- READ tools ----
+      case 'list_subjects': {
+        const { data, error } = await supabase.from('subjects').select('*').order('order');
+        if (error) throw error;
+
+        // Enrich with counts
+        const enriched = [];
+        for (const s of data || []) {
+          const { count: chapterCount } = await supabase
+            .from('chapters').select('*', { count: 'exact', head: true }).eq('subject_id', s.id);
+          const { data: chapters } = await supabase.from('chapters').select('id').eq('subject_id', s.id);
+          let questionCount = 0;
+          if (chapters && chapters.length > 0) {
+            const { data: scs } = await supabase.from('subchapters').select('id').in('chapter_id', chapters.map(c => c.id));
+            if (scs && scs.length > 0) {
+              const { count } = await supabase.from('questions').select('*', { count: 'exact', head: true }).in('subchapter_id', scs.map(s => s.id));
+              questionCount = count || 0;
+            }
+          }
+          enriched.push({ ...s, chapterCount: chapterCount || 0, questionCount });
+        }
+        return { content: [{ type: 'text', text: JSON.stringify(enriched, null, 2) }] };
+      }
+
+      case 'get_subject': {
+        const { data, error } = await supabase.from('subjects').select('*').eq('slug', args.slug as string).single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      }
+
+      case 'list_chapters': {
+        const { data: subject } = await supabase.from('subjects').select('id').eq('slug', args.subject_slug as string).single();
+        if (!subject) return { content: [{ type: 'text', text: 'Subject not found' }], isError: true };
+
+        const { data, error } = await supabase.from('chapters').select('*').eq('subject_id', subject.id).order('order');
+        if (error) throw error;
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      }
+
+      case 'get_chapter': {
+        const { data: subject } = await supabase.from('subjects').select('id').eq('slug', args.subject_slug as string).single();
+        if (!subject) return { content: [{ type: 'text', text: 'Subject not found' }], isError: true };
+
+        const { data, error } = await supabase.from('chapters').select('*').eq('subject_id', subject.id).eq('slug', args.chapter_slug as string).single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      }
+
+      case 'list_subchapters': {
+        const { data: subject } = await supabase.from('subjects').select('id').eq('slug', args.subject_slug as string).single();
+        if (!subject) return { content: [{ type: 'text', text: 'Subject not found' }], isError: true };
+
+        const { data: chapter } = await supabase.from('chapters').select('id').eq('subject_id', subject.id).eq('slug', args.chapter_slug as string).single();
+        if (!chapter) return { content: [{ type: 'text', text: 'Chapter not found' }], isError: true };
+
+        const { data, error } = await supabase.from('subchapters').select('*').eq('chapter_id', chapter.id).order('order');
+        if (error) throw error;
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      }
+
+      case 'get_subchapter_detail': {
+        const { data: subject } = await supabase.from('subjects').select('*').eq('slug', args.subject_slug as string).single();
+        if (!subject) return { content: [{ type: 'text', text: 'Subject not found' }], isError: true };
+
+        const { data: chapter } = await supabase.from('chapters').select('*').eq('subject_id', subject.id).eq('slug', args.chapter_slug as string).single();
+        if (!chapter) return { content: [{ type: 'text', text: 'Chapter not found' }], isError: true };
+
+        const { data: subchapter } = await supabase.from('subchapters').select('*').eq('chapter_id', chapter.id).eq('slug', args.subchapter_slug as string).single();
+        if (!subchapter) return { content: [{ type: 'text', text: 'Subchapter not found' }], isError: true };
+
+        const [theoryRes, formulasRes, questionsRes] = await Promise.all([
+          supabase.from('theory').select('*').eq('subchapter_id', subchapter.id).single(),
+          supabase.from('formulas').select('*').eq('subchapter_id', subchapter.id).order('order'),
+          supabase.from('questions').select('*').eq('subchapter_id', subchapter.id).order('order'),
+        ]);
+
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify({
+              subject: { id: subject.id, slug: subject.slug, name: subject.name },
+              chapter: { id: chapter.id, slug: chapter.slug, name: chapter.name },
+              subchapter,
+              theory: theoryRes.data,
+              formulas: formulasRes.data || [],
+              questions: questionsRes.data || [],
+            }, null, 2),
+          }],
+        };
+      }
+
+      case 'get_stats': {
+        const [sRes, cRes, qRes] = await Promise.all([
+          supabase.from('subjects').select('*', { count: 'exact', head: true }),
+          supabase.from('chapters').select('*', { count: 'exact', head: true }),
+          supabase.from('questions').select('*', { count: 'exact', head: true }),
+        ]);
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify({
+              totalSubjects: sRes.count || 0,
+              totalChapters: cRes.count || 0,
+              totalQuestions: qRes.count || 0,
+            }, null, 2),
+          }],
+        };
+      }
+
+      case 'search_content': {
+        const query = args.query as string;
+        const type = (args.type as string) || 'all';
+        const results: Record<string, unknown[]> = {};
+
+        if (type === 'all' || type === 'questions') {
+          const { data } = await supabase.from('questions').select('*').or(`question_text.ilike.%${query}%,answer_text.ilike.%${query}%,solution_text.ilike.%${query}%`);
+          results.questions = data || [];
+        }
+        if (type === 'all' || type === 'theory') {
+          const { data } = await supabase.from('theory').select('*').ilike('content', `%${query}%`);
+          results.theory = data || [];
+        }
+        if (type === 'all' || type === 'formulas') {
+          const { data } = await supabase.from('formulas').select('*').or(`name.ilike.%${query}%,description.ilike.%${query}%,latex.ilike.%${query}%`);
+          results.formulas = data || [];
+        }
+        return { content: [{ type: 'text', text: JSON.stringify(results, null, 2) }] };
+      }
+
+      // ---- WRITE tools ----
+      case 'create_subject': {
+        const slug = (args.slug as string) || slugify(args.name as string);
+        const { data, error } = await supabase.from('subjects').insert({
+          name: args.name, slug, description: args.description || '', icon: args.icon || '📚', order: args.order || 0,
+        }).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Subject created:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'update_subject': {
+        const { id, ...updates } = args as Record<string, unknown>;
+        const { data, error } = await supabase.from('subjects').update(updates).eq('id', id as string).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Subject updated:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'delete_subject': {
+        const { error } = await supabase.from('subjects').delete().eq('id', args.id as string);
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Subject ${args.id} deleted (cascade includes chapters, subchapters, etc.)` }] };
+      }
+
+      case 'create_chapter': {
+        const slug = (args.slug as string) || slugify(args.name as string);
+        const { data, error } = await supabase.from('chapters').insert({
+          subject_id: args.subject_id, name: args.name, slug, description: args.description || '', order: args.order || 0,
+        }).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Chapter created:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'update_chapter': {
+        const { id, ...updates } = args as Record<string, unknown>;
+        const { data, error } = await supabase.from('chapters').update(updates).eq('id', id as string).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Chapter updated:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'delete_chapter': {
+        const { error } = await supabase.from('chapters').delete().eq('id', args.id as string);
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Chapter ${args.id} deleted` }] };
+      }
+
+      case 'create_subchapter': {
+        const slug = (args.slug as string) || slugify(args.name as string);
+        const { data, error } = await supabase.from('subchapters').insert({
+          chapter_id: args.chapter_id, name: args.name, slug, description: args.description || '', order: args.order || 0,
+        }).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Subchapter created:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'update_subchapter': {
+        const { id, ...updates } = args as Record<string, unknown>;
+        const { data, error } = await supabase.from('subchapters').update(updates).eq('id', id as string).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Subchapter updated:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'delete_subchapter': {
+        const { error } = await supabase.from('subchapters').delete().eq('id', args.id as string);
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Subchapter ${args.id} deleted` }] };
+      }
+
+      case 'create_question': {
+        const { data, error } = await supabase.from('questions').insert({
+          subchapter_id: args.subchapter_id,
+          question_text: args.question_text,
+          answer_text: args.answer_text || '',
+          solution_text: args.solution_text || '',
+          difficulty: args.difficulty || 'medium',
+          tags: (args.tags as string[]) || [],
+          order: args.order || 1,
+        }).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Question created:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'update_question': {
+        const { id, ...updates } = args as Record<string, unknown>;
+        const { data, error } = await supabase.from('questions').update(updates).eq('id', id as string).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Question updated:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'delete_question': {
+        const { error } = await supabase.from('questions').delete().eq('id', args.id as string);
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Question ${args.id} deleted` }] };
+      }
+
+      case 'create_formula': {
+        const { data, error } = await supabase.from('formulas').insert({
+          subchapter_id: args.subchapter_id,
+          name: args.name,
+          latex: args.latex,
+          description: args.description || '',
+          order: args.order || 0,
+        }).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Formula created:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'update_formula': {
+        const { id, ...updates } = args as Record<string, unknown>;
+        const { data, error } = await supabase.from('formulas').update(updates).eq('id', id as string).select().single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Formula updated:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'delete_formula': {
+        const { error } = await supabase.from('formulas').delete().eq('id', args.id as string);
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Formula ${args.id} deleted` }] };
+      }
+
+      case 'save_theory': {
+        // Upsert: check if theory exists for this subchapter
+        const { data: existing } = await supabase.from('theory').select('id').eq('subchapter_id', args.subchapter_id as string).single();
+
+        let result;
+        if (existing) {
+          const { data, error } = await supabase.from('theory')
+            .update({ content: args.content, updated_at: new Date().toISOString() })
+            .eq('id', existing.id).select().single();
+          if (error) throw error;
+          result = data;
+        } else {
+          const { data, error } = await supabase.from('theory')
+            .insert({ subchapter_id: args.subchapter_id, content: args.content })
+            .select().single();
+          if (error) throw error;
+          result = data;
+        }
+        return { content: [{ type: 'text', text: `Theory saved:\n${JSON.stringify(result, null, 2)}` }] };
+      }
+
+      case 'delete_theory': {
+        const { error } = await supabase.from('theory').delete().eq('subchapter_id', args.subchapter_id as string);
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Theory for subchapter ${args.subchapter_id} deleted` }] };
+      }
+
+      case 'bulk_create_questions': {
+        const questions = (args.questions as Array<Record<string, unknown>>).map((q, i) => ({
+          subchapter_id: args.subchapter_id,
+          question_text: q.question_text || '',
+          answer_text: q.answer_text || '',
+          solution_text: q.solution_text || '',
+          difficulty: q.difficulty || 'medium',
+          tags: (q.tags as string[]) || [],
+          order: q.order || i + 1,
+        }));
+        const { data, error } = await supabase.from('questions').insert(questions).select();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `${data?.length || 0} questions created:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      default:
+        return { content: [{ type: 'text', text: `Tool not implemented: ${toolName}` }], isError: true };
+    }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { content: [{ type: 'text', text: `Error: ${message}` }], isError: true };
+  }
+}
+
+// ---- MCP JSON-RPC handler ----
+
+interface JsonRpcRequest {
+  jsonrpc: '2.0';
+  id?: string | number;
+  method: string;
+  params?: Record<string, unknown>;
+}
+
+interface JsonRpcResponse {
+  jsonrpc: '2.0';
+  id?: string | number;
+  result?: unknown;
+  error?: { code: number; message: string; data?: unknown };
+}
+
+function jsonRpcError(id: string | number | undefined, code: number, message: string): JsonRpcResponse {
+  return { jsonrpc: '2.0', id, error: { code, message } };
+}
+
+async function handleMcpRequest(
+  request: JsonRpcRequest,
+  permissions: string[]
+): Promise<JsonRpcResponse> {
+  const { id, method, params } = request;
+
+  switch (method) {
+    case 'initialize':
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion: '2024-11-05',
+          capabilities: { tools: {} },
+          serverInfo: {
+            name: 'qbank-mcp',
+            version: '1.0.0',
+          },
+        },
+      };
+
+    case 'notifications/initialized':
+      // No response needed for notifications
+      return { jsonrpc: '2.0', id, result: {} };
+
+    case 'tools/list': {
+      // Filter tools based on permissions
+      const availableTools = MCP_TOOLS.filter(
+        (t) => !t.requiresWrite || permissions.includes('write')
+      ).map((t) => ({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.inputSchema,
+      }));
+
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: { tools: availableTools },
+      };
+    }
+
+    case 'tools/call': {
+      const toolName = params?.name as string;
+      const toolArgs = (params?.arguments as Record<string, unknown>) || {};
+
+      if (!toolName) {
+        return jsonRpcError(id, -32602, 'Missing tool name');
+      }
+
+      const result = await executeTool(toolName, toolArgs, permissions);
+      return { jsonrpc: '2.0', id, result };
+    }
+
+    case 'ping':
+      return { jsonrpc: '2.0', id, result: {} };
+
+    default:
+      return jsonRpcError(id, -32601, `Method not found: ${method}`);
+  }
+}
+
+// ---- Vercel handler ----
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  // CORS headers
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  // GET = SSE session initialization (not needed for stateless, but required by spec)
+  if (req.method === 'GET') {
+    return res.status(405).json({ error: 'This MCP server uses stateless HTTP transport. Send POST requests.' });
+  }
+
+  if (req.method === 'DELETE') {
+    // Session termination — no-op for stateless
+    return res.status(200).json({ ok: true });
+  }
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // Authenticate
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json(
+      jsonRpcError(undefined, -32000, 'Missing Authorization header. Use: Bearer <api_key>')
+    );
+  }
+
+  const apiKey = authHeader.slice(7);
+  const { valid, permissions, error: authError } = await validateApiKey(apiKey);
+
+  if (!valid) {
+    return res.status(401).json(
+      jsonRpcError(undefined, -32000, authError || 'Authentication failed')
+    );
+  }
+
+  // Parse JSON-RPC request(s)
+  const body = req.body;
+  if (!body) {
+    return res.status(400).json(jsonRpcError(undefined, -32700, 'Parse error: empty body'));
+  }
+
+  // Handle batch requests
+  if (Array.isArray(body)) {
+    const results = await Promise.all(
+      body.map((request: JsonRpcRequest) => handleMcpRequest(request, permissions))
+    );
+    return res.status(200).json(results);
+  }
+
+  // Single request
+  const result = await handleMcpRequest(body as JsonRpcRequest, permissions);
+  return res.status(200).json(result);
+}

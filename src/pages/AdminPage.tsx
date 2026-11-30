@@ -5,13 +5,13 @@ import {
   Trash2,
   ChevronRight,
   ChevronDown,
-  BookOpen,
   Layers,
   FileText,
   Save,
   X,
-  ArrowLeft,
   Shield,
+  Settings,
+  BookOpen,
 } from 'lucide-react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { Card, CardContent } from '../components/ui/Card';
@@ -26,6 +26,7 @@ import {
   createFormula, deleteFormula,
   upsertTheory,
 } from '../data/admin';
+import { AdminSettingsTab } from './AdminSettingsTab';
 
 // ---- Reusable form field ----
 const Field: React.FC<{
@@ -75,6 +76,8 @@ const Toast: React.FC<{ message: string; type: 'success' | 'error'; onClose: () 
 export const AdminPage: React.FC = () => {
   const { isAdmin } = useAuth();
 
+  const [activeTab, setActiveTab] = useState<'content' | 'settings'>('content');
+
   const [subjects, setSubjects] = useState<any[]>([]);
   const [chapters, setChapters] = useState<any[]>([]);
   const [subchapters, setSubchapters] = useState<any[]>([]);
@@ -83,7 +86,7 @@ export const AdminPage: React.FC = () => {
   const [expandedSubchapter, setExpandedSubchapter] = useState<string | null>(null);
 
   // Forms
-  const [showForm, setShowForm] = useState<string | null>(null); // 'subject' | 'chapter' | 'subchapter' | 'question' | 'formula' | 'theory'
+  const [showForm, setShowForm] = useState<string | null>(null);
   const [formParentId, setFormParentId] = useState<string>('');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
@@ -243,122 +246,153 @@ export const AdminPage: React.FC = () => {
     <PageShell>
       <PageHeader
         title="Admin Panel"
-        subtitle="Create and manage subjects, chapters, topics, and questions"
+        subtitle="Manage content and MCP server settings"
         icon={<Shield className="h-6 w-6 text-amber-500" />}
       />
 
-      {/* Subject list */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-foreground">Subjects</h2>
-          <Button size="sm" variant="primary" onClick={() => openForm('subject')} className="gap-1.5 text-xs">
-            <Plus className="h-3.5 w-3.5" /> New Subject
-          </Button>
-        </div>
+      {/* Tabs */}
+      <div className="flex gap-1 p-1 rounded-lg bg-muted/50 border border-border mb-6">
+        <button
+          onClick={() => setActiveTab('content')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all cursor-pointer ${
+            activeTab === 'content'
+              ? 'bg-background text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <BookOpen className="h-4 w-4" />
+          Content
+        </button>
+        <button
+          onClick={() => setActiveTab('settings')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all cursor-pointer ${
+            activeTab === 'settings'
+              ? 'bg-background text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Settings className="h-4 w-4" />
+          MCP Settings
+        </button>
+      </div>
 
-        {subjects.map((s) => (
-          <Card key={s.id}>
-            <CardContent className="p-4 pt-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <button
-                  onClick={() => {
-                    const next = expandedSubject === s.id ? null : s.id;
-                    setExpandedSubject(next);
-                    if (next) loadChapters(next);
-                  }}
-                  className="flex items-center gap-2 text-left cursor-pointer"
-                >
-                  {expandedSubject === s.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                  <span className="text-lg select-none">{s.icon}</span>
-                  <span className="font-semibold text-foreground">{s.name}</span>
-                  <span className="text-xs text-muted-foreground">/{s.slug}</span>
-                </button>
-                <Button size="sm" variant="ghost" onClick={() => handleDelete('subjects', s.id, s.name)}
-                  className="text-red-500 hover:text-red-600 hover:bg-red-500/10">
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
+      {/* Settings Tab */}
+      {activeTab === 'settings' && <AdminSettingsTab />}
 
-              {/* Chapters under this subject */}
-              {expandedSubject === s.id && (
-                <div className="ml-6 space-y-2 border-l-2 border-primary/20 pl-4">
-                  <Button size="sm" variant="outline" onClick={() => openForm('chapter', s.id)} className="gap-1.5 text-xs">
-                    <Plus className="h-3 w-3" /> New Chapter
+      {/* Content Tab */}
+      {activeTab === 'content' && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-foreground">Subjects</h2>
+            <Button size="sm" variant="primary" onClick={() => openForm('subject')} className="gap-1.5 text-xs">
+              <Plus className="h-3.5 w-3.5" /> New Subject
+            </Button>
+          </div>
+
+          {subjects.map((s) => (
+            <Card key={s.id}>
+              <CardContent className="p-4 pt-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <button
+                    onClick={() => {
+                      const next = expandedSubject === s.id ? null : s.id;
+                      setExpandedSubject(next);
+                      if (next) loadChapters(next);
+                    }}
+                    className="flex items-center gap-2 text-left cursor-pointer"
+                  >
+                    {expandedSubject === s.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    <span className="text-lg select-none">{s.icon}</span>
+                    <span className="font-semibold text-foreground">{s.name}</span>
+                    <span className="text-xs text-muted-foreground">/{s.slug}</span>
+                  </button>
+                  <Button size="sm" variant="ghost" onClick={() => handleDelete('subjects', s.id, s.name)}
+                    className="text-red-500 hover:text-red-600 hover:bg-red-500/10">
+                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
+                </div>
 
-                  {chapters.map((ch) => (
-                    <div key={ch.id} className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <button
-                          onClick={() => {
-                            const next = expandedChapter === ch.id ? null : ch.id;
-                            setExpandedChapter(next);
-                            if (next) loadSubchapters(next);
-                          }}
-                          className="flex items-center gap-2 text-left cursor-pointer"
-                        >
-                          {expandedChapter === ch.id ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                          <Layers className="h-3.5 w-3.5 text-primary" />
-                          <span className="text-sm font-medium text-foreground">{ch.name}</span>
-                          <span className="text-xs text-muted-foreground">/{ch.slug}</span>
-                        </button>
-                        <Button size="sm" variant="ghost" onClick={() => handleDelete('chapters', ch.id, ch.name)}
-                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0">
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
+                {/* Chapters under this subject */}
+                {expandedSubject === s.id && (
+                  <div className="ml-6 space-y-2 border-l-2 border-primary/20 pl-4">
+                    <Button size="sm" variant="outline" onClick={() => openForm('chapter', s.id)} className="gap-1.5 text-xs">
+                      <Plus className="h-3 w-3" /> New Chapter
+                    </Button>
 
-                      {/* Subchapters under this chapter */}
-                      {expandedChapter === ch.id && (
-                        <div className="ml-5 space-y-2 border-l-2 border-amber-500/20 pl-4">
-                          <div className="flex gap-1.5">
-                            <Button size="sm" variant="outline" onClick={() => openForm('subchapter', ch.id)} className="gap-1 text-[11px]">
-                              <Plus className="h-3 w-3" /> Topic
-                            </Button>
-                          </div>
+                    {chapters.map((ch) => (
+                      <div key={ch.id} className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <button
+                            onClick={() => {
+                              const next = expandedChapter === ch.id ? null : ch.id;
+                              setExpandedChapter(next);
+                              if (next) loadSubchapters(next);
+                            }}
+                            className="flex items-center gap-2 text-left cursor-pointer"
+                          >
+                            {expandedChapter === ch.id ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                            <Layers className="h-3.5 w-3.5 text-primary" />
+                            <span className="text-sm font-medium text-foreground">{ch.name}</span>
+                            <span className="text-xs text-muted-foreground">/{ch.slug}</span>
+                          </button>
+                          <Button size="sm" variant="ghost" onClick={() => handleDelete('chapters', ch.id, ch.name)}
+                            className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0">
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
 
-                          {subchapters.map((sc) => (
-                            <div key={sc.id} className="space-y-1">
-                              <div className="flex items-center justify-between">
-                                <button
-                                  onClick={() => setExpandedSubchapter(expandedSubchapter === sc.id ? null : sc.id)}
-                                  className="flex items-center gap-2 text-left cursor-pointer"
-                                >
-                                  {expandedSubchapter === sc.id ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-                                  <FileText className="h-3.5 w-3.5 text-amber-500" />
-                                  <span className="text-sm text-foreground">{sc.name}</span>
-                                </button>
-                                <Button size="sm" variant="ghost" onClick={() => handleDelete('subchapters', sc.id, sc.name)}
-                                  className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0">
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </div>
+                        {/* Subchapters under this chapter */}
+                        {expandedChapter === ch.id && (
+                          <div className="ml-5 space-y-2 border-l-2 border-amber-500/20 pl-4">
+                            <div className="flex gap-1.5">
+                              <Button size="sm" variant="outline" onClick={() => openForm('subchapter', ch.id)} className="gap-1 text-[11px]">
+                                <Plus className="h-3 w-3" /> Topic
+                              </Button>
+                            </div>
 
-                              {expandedSubchapter === sc.id && (
-                                <div className="ml-5 flex gap-1.5 flex-wrap">
-                                  <Button size="sm" variant="outline" onClick={() => openForm('question', sc.id)} className="gap-1 text-[11px]">
-                                    <Plus className="h-3 w-3" /> Question
-                                  </Button>
-                                  <Button size="sm" variant="outline" onClick={() => openForm('formula', sc.id)} className="gap-1 text-[11px]">
-                                    <Plus className="h-3 w-3" /> Formula
-                                  </Button>
-                                  <Button size="sm" variant="outline" onClick={() => openForm('theory', sc.id)} className="gap-1 text-[11px]">
-                                    <Plus className="h-3 w-3" /> Theory
+                            {subchapters.map((sc) => (
+                              <div key={sc.id} className="space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <button
+                                    onClick={() => setExpandedSubchapter(expandedSubchapter === sc.id ? null : sc.id)}
+                                    className="flex items-center gap-2 text-left cursor-pointer"
+                                  >
+                                    {expandedSubchapter === sc.id ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                                    <FileText className="h-3.5 w-3.5 text-amber-500" />
+                                    <span className="text-sm text-foreground">{sc.name}</span>
+                                  </button>
+                                  <Button size="sm" variant="ghost" onClick={() => handleDelete('subchapters', sc.id, sc.name)}
+                                    className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0">
+                                    <Trash2 className="h-3 w-3" />
                                   </Button>
                                 </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+
+                                {expandedSubchapter === sc.id && (
+                                  <div className="ml-5 flex gap-1.5 flex-wrap">
+                                    <Button size="sm" variant="outline" onClick={() => openForm('question', sc.id)} className="gap-1 text-[11px]">
+                                      <Plus className="h-3 w-3" /> Question
+                                    </Button>
+                                    <Button size="sm" variant="outline" onClick={() => openForm('formula', sc.id)} className="gap-1 text-[11px]">
+                                      <Plus className="h-3 w-3" /> Formula
+                                    </Button>
+                                    <Button size="sm" variant="outline" onClick={() => openForm('theory', sc.id)} className="gap-1 text-[11px]">
+                                      <Plus className="h-3 w-3" /> Theory
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {/* ---- Modal Form ---- */}
       {showForm && (
@@ -462,7 +496,7 @@ export const AdminPage: React.FC = () => {
               {showForm === 'theory' && (
                 <>
                   <Field label="Content (Markdown + LaTeX)" value={formData.content || ''} onChange={(v) => setField('content', v)}
-                    placeholder="## Quadratic Equations&#10;&#10;A **quadratic equation** is..." multiline required />
+                    placeholder={"## Quadratic Equations\n\nA **quadratic equation** is..."} multiline required />
                   <p className="text-xs text-muted-foreground">
                     Supports full Markdown with LaTeX math. Use $...$ for inline and $$...$$ for display math.
                   </p>
