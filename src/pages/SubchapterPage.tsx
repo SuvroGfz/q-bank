@@ -23,6 +23,7 @@ import { Card, CardContent } from '../components/ui/Card';
 import { PageSkeleton } from '../components/ui/LoadingSkeleton';
 import { MathText } from '../components/common/MathText';
 import { DifficultyBadge } from '../components/common/DifficultyBadge';
+import { ArtboardThumbnail, ArtboardModal } from '../components/artboard';
 import { useAsync } from '../hooks/useAsync';
 import { getSubchapterDetail } from '../data';
 import type { QuestionRow, Difficulty } from '../types';
@@ -37,6 +38,7 @@ const QuestionItem: React.FC<{
   const [showAnswer, setShowAnswer] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [artboardOpen, setArtboardOpen] = useState(false);
 
   const questionUrl = `${window.location.origin}/subjects/${subjectSlug}/${chapterSlug}/${subchapterSlug}/q/${question.order}`;
 
@@ -73,6 +75,22 @@ const QuestionItem: React.FC<{
         <div className="text-sm sm:text-base text-foreground leading-relaxed">
           <MathText>{question.question_text}</MathText>
         </div>
+
+        {/* Artboard diagram (if attached) */}
+        {question.artboard_data && (
+          <>
+            <ArtboardThumbnail
+              data={question.artboard_data}
+              onClick={() => setArtboardOpen(true)}
+            />
+            <ArtboardModal
+              open={artboardOpen}
+              onClose={() => setArtboardOpen(false)}
+              data={question.artboard_data}
+              title={`Q${question.order} — Diagram`}
+            />
+          </>
+        )}
 
         {/* Tags */}
         {question.tags.length > 0 && (

@@ -49,6 +49,12 @@ export interface FormulaRow {
   order: number;
 }
 
+export interface ArtboardData {
+  elements: unknown[];
+  appState?: Record<string, unknown>;
+  files?: Record<string, unknown>;
+}
+
 export interface QuestionRow {
   id: string;
   subchapter_id: string;
@@ -59,6 +65,7 @@ export interface QuestionRow {
   answer_text: string | null;
   solution_text: string | null;
   tags: string[];
+  artboard_data: ArtboardData | null;
   created_at: string;
 }
 

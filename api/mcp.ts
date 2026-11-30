@@ -413,6 +413,51 @@ const MCP_TOOLS: McpTool[] = [
     },
     requiresWrite: true,
   },
+  // ---- Artboard tools ----
+  {
+    name: 'set_artboard',
+    description: 'Attach an Excalidraw artboard diagram to a question. Provide Excalidraw elements (shapes, arrows, text, etc.) as JSON. Overwrites any existing artboard.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question_id: { type: 'string', description: 'Question UUID to attach the artboard to' },
+        elements: {
+          type: 'array',
+          items: { type: 'object' },
+          description: 'Array of Excalidraw elements (rectangle, ellipse, arrow, text, line, diamond, freedraw). Each needs at least: type, x, y. Text elements need: type:"text", x, y, text. Arrows need: type:"arrow", x, y, width, height.',
+        },
+        appState: {
+          type: 'object',
+          description: 'Optional Excalidraw app state (e.g. viewBackgroundColor). Defaults to transparent.',
+        },
+      },
+      required: ['question_id', 'elements'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'get_artboard',
+    description: 'Get the artboard data for a question (returns null if none attached)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question_id: { type: 'string', description: 'Question UUID' },
+      },
+      required: ['question_id'],
+    },
+  },
+  {
+    name: 'remove_artboard',
+    description: 'Remove the artboard from a question',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question_id: { type: 'string', description: 'Question UUID' },
+      },
+      required: ['question_id'],
+    },
+    requiresWrite: true,
+  },
 ];
 
 // ---- Tool execution ----
@@ -735,6 +780,53 @@ async function executeTool(
         const { data, error } = await supabase.from('questions').insert(questions).select();
         if (error) throw error;
         return { content: [{ type: 'text', text: `${data?.length || 0} questions created:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      // ---- Artboard tools ----
+      case 'set_artboard': {
+        const artboardData = {
+          elements: args.elements,
+          appState: args.appState || { viewBackgroundColor: 'transparent' },
+          files: {},
+        };
+        const { data, error } = await supabase
+          .from('questions')
+          .update({ artboard_data: artboardData })
+          .eq('id', args.question_id as string)
+          .select('id, short_id, artboard_data')
+          .single();
+        if (error) throw error;
+        const elCount = (args.elements as unknown[])?.length || 0;
+        return {
+          content: [{
+            type: 'text',
+            text: `Artboard set on question ${data.short_id} (${elCount} elements).\nQuestion ID: ${data.id}`,
+          }],
+        };
+      }
+
+      case 'get_artboard': {
+        const { data, error } = await supabase
+          .from('questions')
+          .select('id, short_id, artboard_data')
+          .eq('id', args.question_id as string)
+          .single();
+        if (error) throw error;
+        if (!data.artboard_data) {
+          return { content: [{ type: 'text', text: `No artboard attached to question ${data.short_id}.` }] };
+        }
+        return { content: [{ type: 'text', text: JSON.stringify(data.artboard_data, null, 2) }] };
+      }
+
+      case 'remove_artboard': {
+        const { data, error } = await supabase
+          .from('questions')
+          .update({ artboard_data: null })
+          .eq('id', args.question_id as string)
+          .select('id, short_id')
+          .single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Artboard removed from question ${data.short_id}.` }] };
       }
 
       default:
