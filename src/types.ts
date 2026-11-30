@@ -71,7 +71,6 @@ export interface SubjectMeta {
   description: string;
   icon: string;
   chapterCount: number;
-  questionCount: number;
 }
 
 export interface ChapterMeta {
@@ -80,7 +79,6 @@ export interface ChapterMeta {
   subjectSlug: string;
   name: string;
   description: string;
-  questionCount: number;
   subchapterCount: number;
 }
 

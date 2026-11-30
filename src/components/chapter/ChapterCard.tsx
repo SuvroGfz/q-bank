@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, FileQuestion } from 'lucide-react';
+import { ChevronRight, BookOpen } from 'lucide-react';
 import { Card, CardContent } from '../ui/Card';
 import type { ChapterMeta } from '../../types';
 
@@ -34,8 +34,8 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({ chapter, index }) => {
 
           <div className="flex items-center gap-3 shrink-0">
             <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
-              <FileQuestion className="h-3.5 w-3.5 text-primary" />
-              {chapter.questionCount} {chapter.questionCount === 1 ? 'Question' : 'Questions'}
+              <BookOpen className="h-3.5 w-3.5 text-primary" />
+              {chapter.subchapterCount} {chapter.subchapterCount === 1 ? 'Topic' : 'Topics'}
             </span>
 
             <div className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -10,6 +10,9 @@ import {
   BookOpen,
   Copy,
   Check,
+  Search,
+  Filter,
+  X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
@@ -22,7 +25,7 @@ import { MathText } from '../components/common/MathText';
 import { DifficultyBadge } from '../components/common/DifficultyBadge';
 import { useAsync } from '../hooks/useAsync';
 import { getSubchapterDetail } from '../data';
-import type { QuestionRow } from '../types';
+import type { QuestionRow, Difficulty } from '../types';
 
 // ---- Question Card for this page ----
 const QuestionItem: React.FC<{
@@ -157,6 +160,21 @@ const QuestionItem: React.FC<{
   );
 };
 
+// ---- Difficulty filter pill ----
+const DIFFICULTIES: { value: Difficulty | 'all'; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'easy', label: 'Easy' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'hard', label: 'Hard' },
+];
+
+const difficultyColors: Record<string, string> = {
+  all: 'bg-muted text-foreground border-border',
+  easy: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+  medium: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30',
+  hard: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30',
+};
+
 // ---- Main page ----
 export const SubchapterPage: React.FC = () => {
   const { subjectId, chapterId, subchapterId } = useParams<{
@@ -165,13 +183,57 @@ export const SubchapterPage: React.FC = () => {
     subchapterId: string;
   }>();
 
+  const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'all'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
   const { data, loading } = useAsync(
     () =>
       subjectId && chapterId && subchapterId
         ? getSubchapterDetail(subjectId, chapterId, subchapterId)
         : Promise.resolve(null),
-    [subjectId, chapterId, subchapterId]
+    [subjectId, chapterId, subchapterId],
+    subjectId && chapterId && subchapterId
+      ? `subchapter:${subjectId}/${chapterId}/${subchapterId}`
+      : null
   );
+
+  // Filtered questions
+  const filteredQuestions = useMemo(() => {
+    if (!data) return [];
+    let qs = data.questions;
+
+    // Filter by difficulty
+    if (difficultyFilter !== 'all') {
+      qs = qs.filter((q) => q.difficulty === difficultyFilter);
+    }
+
+    // Filter by search query (searches question text, answer, tags)
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase().trim();
+      qs = qs.filter(
+        (q) =>
+          q.question_text.toLowerCase().includes(query) ||
+          (q.answer_text && q.answer_text.toLowerCase().includes(query)) ||
+          q.tags.some((t) => t.toLowerCase().includes(query))
+      );
+    }
+
+    return qs;
+  }, [data, difficultyFilter, searchQuery]);
+
+  // Difficulty counts for badges
+  const difficultyCounts = useMemo(() => {
+    if (!data) return { all: 0, easy: 0, medium: 0, hard: 0 };
+    const qs = data.questions;
+    return {
+      all: qs.length,
+      easy: qs.filter((q) => q.difficulty === 'easy').length,
+      medium: qs.filter((q) => q.difficulty === 'medium').length,
+      hard: qs.filter((q) => q.difficulty === 'hard').length,
+    };
+  }, [data]);
+
+  const hasActiveFilters = difficultyFilter !== 'all' || searchQuery.trim() !== '';
 
   if (loading) {
     return (
@@ -292,18 +354,120 @@ export const SubchapterPage: React.FC = () => {
         <h2 className="text-lg font-bold text-foreground">
           Practice Questions ({questions.length})
         </h2>
-        {questions.length > 0 ? (
-          <div className="space-y-4">
-            {questions.map((q) => (
-              <QuestionItem
-                key={q.id}
-                question={q}
-                subjectSlug={subjectSlug}
-                chapterSlug={chapterSlug}
-                subchapterSlug={subchapter.slug}
+
+        {/* Filters Bar */}
+        {questions.length > 0 && (
+          <div className="space-y-3">
+            {/* Search bar */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search questions..."
+                className="w-full h-10 pl-10 pr-10 rounded-lg border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors"
               />
-            ))}
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Difficulty filter pills */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
+              {DIFFICULTIES.map((d) => {
+                const count = difficultyCounts[d.value];
+                const isActive = difficultyFilter === d.value;
+                return (
+                  <button
+                    key={d.value}
+                    onClick={() => setDifficultyFilter(d.value)}
+                    className={`
+                      inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border
+                      transition-all duration-150
+                      ${isActive
+                        ? difficultyColors[d.value] + ' ring-2 ring-primary/30 shadow-sm'
+                        : 'bg-transparent text-muted-foreground border-border hover:bg-muted/50'
+                      }
+                    `}
+                  >
+                    {d.label}
+                    {count > 0 && (
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                        isActive ? 'bg-background/30' : 'bg-muted'
+                      }`}>
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              {/* Clear all filters */}
+              {hasActiveFilters && (
+                <button
+                  onClick={() => {
+                    setDifficultyFilter('all');
+                    setSearchQuery('');
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                >
+                  <X className="h-3 w-3" />
+                  Clear
+                </button>
+              )}
+            </div>
+
+            {/* Filter results summary */}
+            {hasActiveFilters && (
+              <p className="text-xs text-muted-foreground">
+                Showing {filteredQuestions.length} of {questions.length} questions
+                {difficultyFilter !== 'all' && ` · ${difficultyFilter}`}
+                {searchQuery.trim() && ` · matching "${searchQuery.trim()}"`}
+              </p>
+            )}
           </div>
+        )}
+
+        {/* Question list */}
+        {questions.length > 0 ? (
+          filteredQuestions.length > 0 ? (
+            <div className="space-y-4">
+              {filteredQuestions.map((q) => (
+                <QuestionItem
+                  key={q.id}
+                  question={q}
+                  subjectSlug={subjectSlug}
+                  chapterSlug={chapterSlug}
+                  subchapterSlug={subchapter.slug}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              icon={Search}
+              title="No matching questions"
+              description="Try adjusting your search or difficulty filter."
+              actions={[
+                {
+                  label: 'Clear Filters',
+                  icon: X,
+                  onClick: () => {
+                    setDifficultyFilter('all');
+                    setSearchQuery('');
+                  },
+                  variant: 'primary',
+                },
+              ]}
+            />
+          )
         ) : (
           <EmptyState
             icon={BookOpen}

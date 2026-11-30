@@ -5,15 +5,13 @@ import {
   BookOpen,
   PanelLeftClose,
   PanelLeftOpen,
-  Sparkles,
   Layers,
   GraduationCap,
   Shield,
+  Home,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { useAsync } from '../../hooks/useAsync';
 import { useAuth } from '../../contexts/AuthContext';
-import { getSubjectMetas, getOverallStats } from '../../data';
 
 export interface SidebarProps {
   isCollapsed: boolean;
@@ -109,8 +107,6 @@ const SidebarContent: React.FC<{
   onItemClick: () => void;
   isMobile?: boolean;
 }> = ({ isCollapsed, onToggleCollapse, onItemClick, isMobile }) => {
-  const { data: subjectMetas } = useAsync(() => getSubjectMetas(), []);
-  const { data: stats } = useAsync(() => getOverallStats(), []);
   const { isAdmin } = useAuth();
 
   return (
@@ -142,32 +138,19 @@ const SidebarContent: React.FC<{
       <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-4 scrollbar-hide">
         <SidebarNavItem
           to="/"
-          label="All Subjects"
-          icon={<Layers size={18} />}
-          badge={stats?.totalSubjects ?? '…'}
+          label="Dashboard"
+          icon={<Home size={18} />}
           isCollapsed={isCollapsed}
           onClick={onItemClick}
         />
 
-        <div className="my-3 mx-2 border-t border-border/80" />
-
-        {!isCollapsed && (
-          <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-            Subjects
-          </p>
-        )}
-
-        {(subjectMetas || []).map((s) => (
-          <SidebarNavItem
-            key={s.id}
-            to={`/subjects/${s.slug}`}
-            label={s.name}
-            icon={<span className="text-base select-none">{s.icon}</span>}
-            badge={`${s.questionCount}Q`}
-            isCollapsed={isCollapsed}
-            onClick={onItemClick}
-          />
-        ))}
+        <SidebarNavItem
+          to="/subjects"
+          label="All Subjects"
+          icon={<Layers size={18} />}
+          isCollapsed={isCollapsed}
+          onClick={onItemClick}
+        />
 
         {/* Admin link (only for admins) */}
         {isAdmin && (
@@ -184,7 +167,7 @@ const SidebarContent: React.FC<{
         )}
       </nav>
 
-      {/* Footer Info / Stats Pill */}
+      {/* Footer Info */}
       {!isCollapsed && (
         <div className="p-3 mx-2 mb-2 rounded-xl bg-primary/5 border border-primary/10">
           <div className="flex items-center gap-2 text-xs font-semibold text-primary">
@@ -192,7 +175,7 @@ const SidebarContent: React.FC<{
             <span>Curated Library</span>
           </div>
           <p className="text-[11px] text-muted-foreground mt-1">
-            {stats?.totalQuestions ?? '…'} questions with step-by-step math solutions.
+            HSC questions with step-by-step solutions.
           </p>
         </div>
       )}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Layers } from 'lucide-react';
+import { ArrowRight, Layers } from 'lucide-react';
 import { Card, CardContent } from '../ui/Card';
 import type { SubjectMeta } from '../../types';
 
@@ -19,7 +19,7 @@ export const SubjectCard: React.FC<SubjectCardProps> = ({ subject }) => {
             </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
               <Layers className="h-3 w-3" />
-              <span>{subject.chapterCount} Chapters</span>
+              <span>{subject.chapterCount} {subject.chapterCount === 1 ? 'Chapter' : 'Chapters'}</span>
             </div>
           </div>
 
@@ -33,11 +33,7 @@ export const SubjectCard: React.FC<SubjectCardProps> = ({ subject }) => {
           </div>
         </CardContent>
 
-        <div className="px-6 py-4 border-t border-border/70 bg-muted/20 flex items-center justify-between text-xs font-medium text-muted-foreground rounded-b-xl">
-          <span className="flex items-center gap-1.5">
-            <BookOpen className="h-3.5 w-3.5 text-primary" />
-            <strong className="text-foreground">{subject.questionCount}</strong> Questions Total
-          </span>
+        <div className="px-6 py-4 border-t border-border/70 bg-muted/20 flex items-center justify-end text-xs font-medium text-muted-foreground rounded-b-xl">
           <span className="inline-flex items-center gap-1 text-primary font-semibold group-hover:translate-x-0.5 transition-transform">
             Explore
             <ArrowRight className="h-3.5 w-3.5" />

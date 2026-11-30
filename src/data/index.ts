@@ -33,6 +33,10 @@ export async function getSubjectBySlug(slug: string): Promise<SubjectRow | null>
   return data;
 }
 
+/**
+ * Lightweight subject list — only counts chapters per subject.
+ * No deep traversal into subchapters/questions.
+ */
 export async function getSubjectMetas(): Promise<SubjectMeta[]> {
   const subjects = await getAllSubjects();
   const metas: SubjectMeta[] = [];
@@ -43,30 +47,6 @@ export async function getSubjectMetas(): Promise<SubjectMeta[]> {
       .select('*', { count: 'exact', head: true })
       .eq('subject_id', subject.id);
 
-    // Count questions across all chapters of this subject
-    const { data: chapters } = await supabase
-      .from('chapters')
-      .select('id')
-      .eq('subject_id', subject.id);
-
-    let questionCount = 0;
-    if (chapters && chapters.length > 0) {
-      const chapterIds = chapters.map((c) => c.id);
-      const { data: subchapters } = await supabase
-        .from('subchapters')
-        .select('id')
-        .in('chapter_id', chapterIds);
-
-      if (subchapters && subchapters.length > 0) {
-        const subchapterIds = subchapters.map((s) => s.id);
-        const { count } = await supabase
-          .from('questions')
-          .select('*', { count: 'exact', head: true })
-          .in('subchapter_id', subchapterIds);
-        questionCount = count || 0;
-      }
-    }
-
     metas.push({
       id: subject.id,
       slug: subject.slug,
@@ -74,7 +54,6 @@ export async function getSubjectMetas(): Promise<SubjectMeta[]> {
       description: subject.description || '',
       icon: subject.icon || '📚',
       chapterCount: chapterCount || 0,
-      questionCount,
     });
   }
 
@@ -83,6 +62,10 @@ export async function getSubjectMetas(): Promise<SubjectMeta[]> {
 
 // ---- Chapters ----
 
+/**
+ * Chapters for a subject — counts subchapters (topics) per chapter only.
+ * No deep question counting.
+ */
 export async function getChaptersForSubject(subjectSlug: string): Promise<ChapterMeta[]> {
   const subject = await getSubjectBySlug(subjectSlug);
   if (!subject) return [];
@@ -97,20 +80,10 @@ export async function getChaptersForSubject(subjectSlug: string): Promise<Chapte
 
   const metas: ChapterMeta[] = [];
   for (const ch of chapters) {
-    const { data: subchapters } = await supabase
+    const { count: subchapterCount } = await supabase
       .from('subchapters')
-      .select('id')
+      .select('*', { count: 'exact', head: true })
       .eq('chapter_id', ch.id);
-
-    let questionCount = 0;
-    if (subchapters && subchapters.length > 0) {
-      const subchapterIds = subchapters.map((s) => s.id);
-      const { count } = await supabase
-        .from('questions')
-        .select('*', { count: 'exact', head: true })
-        .in('subchapter_id', subchapterIds);
-      questionCount = count || 0;
-    }
 
     metas.push({
       id: ch.id,
@@ -118,8 +91,7 @@ export async function getChaptersForSubject(subjectSlug: string): Promise<Chapte
       subjectSlug: subject.slug,
       name: ch.name,
       description: ch.description || '',
-      questionCount,
-      subchapterCount: subchapters?.length || 0,
+      subchapterCount: subchapterCount || 0,
     });
   }
 
@@ -302,4 +274,68 @@ export async function getOverallStats(): Promise<{
     totalChapters: chaptersResult.count || 0,
     totalQuestions: questionsResult.count || 0,
   };
+}
+
+// ---- Recently added content (for dashboard) ----
+
+export async function getRecentSubjects(limit = 4): Promise<SubjectRow[]> {
+  const { data, error } = await supabase
+    .from('subjects')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data || [];
+}
+
+export async function getRecentQuestions(limit = 5): Promise<(QuestionRow & {
+  subchapter_name?: string;
+  chapter_name?: string;
+  subject_name?: string;
+})[]> {
+  const { data, error } = await supabase
+    .from('questions')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  if (!data || data.length === 0) return [];
+
+  // Enrich with names for display
+  const enriched = [];
+  for (const q of data) {
+    const { data: sc } = await supabase
+      .from('subchapters')
+      .select('name, slug, chapter_id')
+      .eq('id', q.subchapter_id)
+      .single();
+
+    let chapterName = '';
+    let subjectName = '';
+    if (sc) {
+      const { data: ch } = await supabase
+        .from('chapters')
+        .select('name, slug, subject_id')
+        .eq('id', sc.chapter_id)
+        .single();
+      if (ch) {
+        chapterName = ch.name;
+        const { data: s } = await supabase
+          .from('subjects')
+          .select('name')
+          .eq('id', ch.subject_id)
+          .single();
+        subjectName = s?.name || '';
+      }
+    }
+
+    enriched.push({
+      ...q,
+      subchapter_name: sc?.name || '',
+      chapter_name: chapterName,
+      subject_name: subjectName,
+    });
+  }
+
+  return enriched;
 }

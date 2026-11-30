@@ -1,23 +1,34 @@
 import React from 'react';
-import { BookOpen, Layers, CheckCircle2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { BookOpen, Layers, CheckCircle2, ArrowRight, FileQuestion, Clock, Sparkles } from 'lucide-react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { StatCard } from '../components/ui/StatCard';
-import { SubjectGrid } from '../components/subject/SubjectGrid';
+import { Card, CardContent } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
 import { PageSkeleton } from '../components/ui/LoadingSkeleton';
+import LoaderGrid from '../components/ui/LoaderGrid';
 import { useAsync } from '../hooks/useAsync';
-import { getSubjectMetas, getOverallStats } from '../data';
+import { getOverallStats, getRecentSubjects, getRecentQuestions } from '../data';
+import type { SubjectRow, QuestionRow } from '../types';
 
 export const HomePage: React.FC = () => {
-  const { data: subjectMetas, loading: loadingSubjects } = useAsync(
-    () => getSubjectMetas(),
-    []
-  );
   const { data: stats, loading: loadingStats } = useAsync(
     () => getOverallStats(),
-    []
+    [],
+    'home:stats'
+  );
+  const { data: recentSubjects, loading: loadingSubjects } = useAsync(
+    () => getRecentSubjects(4),
+    [],
+    'home:recentSubjects'
+  );
+  const { data: recentQuestions, loading: loadingQuestions } = useAsync(
+    () => getRecentQuestions(5),
+    [],
+    'home:recentQuestions'
   );
 
-  if (loadingSubjects || loadingStats) {
+  if (loadingStats && loadingSubjects) {
     return (
       <PageShell>
         <PageSkeleton />
@@ -29,8 +40,8 @@ export const HomePage: React.FC = () => {
     <PageShell>
       {/* Hero / Page Header */}
       <PageHeader
-        title="Question Bank"
-        subtitle="Explore high-yield academic questions, check answers, and learn through step-by-step math derivations."
+        title="Dashboard"
+        subtitle="Overview of your Question Bank — recently added content and stats at a glance."
         icon={<BookOpen className="h-6 w-6 text-primary" />}
       />
 
@@ -40,7 +51,7 @@ export const HomePage: React.FC = () => {
           label="Total Subjects"
           value={stats?.totalSubjects || 0}
           icon={Layers}
-          subtext="Mathematics & Physics"
+          subtext="Academic subjects"
           color="primary"
         />
         <StatCard
@@ -59,8 +70,110 @@ export const HomePage: React.FC = () => {
         />
       </div>
 
-      {/* Subject Cards Grid */}
-      <SubjectGrid subjects={subjectMetas || []} />
+      {/* Recent Subjects */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <h2 className="text-lg font-bold text-foreground">Recent Subjects</h2>
+          </div>
+          <Link to="/subjects">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
+              View All <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
+        </div>
+
+        {loadingSubjects ? (
+          <LoaderGrid />
+        ) : (recentSubjects || []).length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {(recentSubjects || []).map((s: SubjectRow) => (
+              <Link key={s.id} to={`/subjects/${s.slug}`} className="block group">
+                <Card className="h-full hover:shadow-md hover:border-primary/50 transition-all duration-200">
+                  <CardContent className="p-5 pt-5 flex items-center gap-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary/15 to-secondary/15 text-2xl ring-1 ring-primary/20 shadow-sm group-hover:scale-105 transition-transform shrink-0">
+                      {s.icon || '📚'}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors truncate">
+                        {s.name}
+                      </h3>
+                      <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                        {s.description}
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="p-8 pt-8 text-center text-sm text-muted-foreground">
+              No subjects yet. Create one from the Admin Panel.
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Recent Questions */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <Clock className="h-5 w-5 text-secondary" />
+          <h2 className="text-lg font-bold text-foreground">Recently Added Questions</h2>
+        </div>
+
+        {loadingQuestions ? (
+          <LoaderGrid />
+        ) : (recentQuestions || []).length > 0 ? (
+          <div className="space-y-2">
+            {(recentQuestions || []).map((q: QuestionRow & { subchapter_name?: string; chapter_name?: string; subject_name?: string }) => (
+              <Card key={q.id} className="hover:border-primary/30 transition-colors">
+                <CardContent className="p-4 pt-4 flex items-start gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                    <FileQuestion className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-foreground line-clamp-2">
+                      {q.question_text}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1.5 text-[11px] text-muted-foreground">
+                      {q.subject_name && <span>{q.subject_name}</span>}
+                      {q.chapter_name && (
+                        <>
+                          <span className="text-border">›</span>
+                          <span>{q.chapter_name}</span>
+                        </>
+                      )}
+                      {q.subchapter_name && (
+                        <>
+                          <span className="text-border">›</span>
+                          <span>{q.subchapter_name}</span>
+                        </>
+                      )}
+                      <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
+                        q.difficulty === 'hard' ? 'bg-red-500/10 text-red-500' :
+                        q.difficulty === 'easy' ? 'bg-emerald-500/10 text-emerald-500' :
+                        'bg-amber-500/10 text-amber-500'
+                      }`}>
+                        {q.difficulty}
+                      </span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="p-8 pt-8 text-center text-sm text-muted-foreground">
+              No questions yet. Add some from the Admin Panel or via the MCP server.
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </PageShell>
   );
 };

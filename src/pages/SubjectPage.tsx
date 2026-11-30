@@ -1,10 +1,9 @@
 import React from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { BookOpen, Layers, HelpCircle, ArrowLeft } from 'lucide-react';
+import { Layers, HelpCircle, ArrowLeft } from 'lucide-react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { Breadcrumb } from '../components/common/Breadcrumb';
 import { ChapterList } from '../components/chapter/ChapterList';
-import { StatCard } from '../components/ui/StatCard';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 import { PageSkeleton } from '../components/ui/LoadingSkeleton';
@@ -16,12 +15,14 @@ export const SubjectPage: React.FC = () => {
 
   const { data: subject, loading: loadingSubject } = useAsync(
     () => (subjectId ? getSubjectBySlug(subjectId) : Promise.resolve(null)),
-    [subjectId]
+    [subjectId],
+    subjectId ? `subject:${subjectId}` : null
   );
 
   const { data: chapters, loading: loadingChapters } = useAsync(
     () => (subjectId ? getChaptersForSubject(subjectId) : Promise.resolve([])),
-    [subjectId]
+    [subjectId],
+    subjectId ? `chapters:${subjectId}` : null
   );
 
   if (loadingSubject || loadingChapters) {
@@ -44,7 +45,7 @@ export const SubjectPage: React.FC = () => {
             {
               label: 'Return to All Subjects',
               icon: ArrowLeft,
-              onClick: () => window.location.assign('/'),
+              onClick: () => window.location.assign('/subjects'),
               variant: 'primary',
             },
           ]}
@@ -53,46 +54,32 @@ export const SubjectPage: React.FC = () => {
     );
   }
 
-  const totalQuestions = (chapters || []).reduce((sum, ch) => sum + ch.questionCount, 0);
-
   return (
     <PageShell>
-      {/* Breadcrumb */}
-      <Breadcrumb items={[{ label: subject.name }]} />
+      <Breadcrumb items={[
+        { label: 'Subjects', to: '/subjects' },
+        { label: subject.name },
+      ]} />
 
-      {/* Header */}
       <PageHeader
         title={subject.name}
         subtitle={subject.description || ''}
         icon={<span className="text-2xl select-none">{subject.icon}</span>}
       >
-        <Link to="/">
-          <Button variant="outline" size="sm" className="gap-1.5">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>All Subjects</span>
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center gap-1.5">
+            <Layers className="h-3 w-3" />
+            {(chapters || []).length} Chapters
+          </span>
+          <Link to="/subjects">
+            <Button variant="outline" size="sm" className="gap-1.5">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>All Subjects</span>
+            </Button>
+          </Link>
+        </div>
       </PageHeader>
 
-      {/* Subject Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-        <StatCard
-          label="Chapters Available"
-          value={(chapters || []).length}
-          icon={Layers}
-          subtext={`Structured learning modules in ${subject.name}`}
-          color="primary"
-        />
-        <StatCard
-          label="Practice Questions"
-          value={totalQuestions}
-          icon={BookOpen}
-          subtext="With hidden solutions & derivations"
-          color="secondary"
-        />
-      </div>
-
-      {/* Chapter List */}
       <ChapterList chapters={chapters || []} subjectName={subject.name} />
     </PageShell>
   );

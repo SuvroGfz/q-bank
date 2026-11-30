@@ -52,12 +52,12 @@ const SubchapterCard: React.FC<{ sc: SubchapterMeta; index: number }> = ({ sc, i
           {sc.formulaCount > 0 && (
             <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
               <Calculator className="h-3 w-3" />
-              {sc.formulaCount} Formulas
+              {sc.formulaCount}
             </span>
           )}
           <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
             <FileQuestion className="h-3.5 w-3.5 text-primary" />
-            {sc.questionCount} {sc.questionCount === 1 ? 'Question' : 'Questions'}
+            {sc.questionCount} {sc.questionCount === 1 ? 'Q' : 'Qs'}
           </span>
 
           <div className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
@@ -80,7 +80,8 @@ export const ChapterPage: React.FC = () => {
       subjectId && chapterId
         ? getChapterBySlug(subjectId, chapterId)
         : Promise.resolve(null),
-    [subjectId, chapterId]
+    [subjectId, chapterId],
+    subjectId && chapterId ? `chapter:${subjectId}/${chapterId}` : null
   );
 
   const { data: subchapters, loading: loadingSubs } = useAsync(
@@ -88,7 +89,8 @@ export const ChapterPage: React.FC = () => {
       subjectId && chapterId
         ? getSubchaptersForChapter(subjectId, chapterId)
         : Promise.resolve([]),
-    [subjectId, chapterId]
+    [subjectId, chapterId],
+    subjectId && chapterId ? `subchapters:${subjectId}/${chapterId}` : null
   );
 
   if (loadingChapter || loadingSubs) {
@@ -127,10 +129,6 @@ export const ChapterPage: React.FC = () => {
   }
 
   const { subject, chapter } = chapterData;
-  const totalQuestions = (subchapters || []).reduce(
-    (sum, sc) => sum + sc.questionCount,
-    0
-  );
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -143,21 +141,24 @@ export const ChapterPage: React.FC = () => {
 
   return (
     <PageShell>
-      {/* Breadcrumb */}
       <Breadcrumb
         items={[
+          { label: 'Subjects', to: '/subjects' },
           { label: subject.name, to: `/subjects/${subject.slug}` },
           { label: chapter.name },
         ]}
       />
 
-      {/* Header */}
       <PageHeader
         title={chapter.name}
         subtitle={chapter.description || ''}
         icon={<span className="text-2xl select-none">{subject.icon}</span>}
       >
         <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center gap-1.5">
+            <BookOpen className="h-3 w-3" />
+            {(subchapters || []).length} Topics
+          </span>
           <Link to={`/subjects/${subject.slug}`}>
             <Button variant="outline" size="sm" className="gap-1.5 text-xs">
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -166,24 +167,6 @@ export const ChapterPage: React.FC = () => {
           </Link>
         </div>
       </PageHeader>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-        <StatCard
-          label="Topics"
-          value={(subchapters || []).length}
-          icon={BookOpen}
-          subtext={`In ${chapter.name}`}
-          color="primary"
-        />
-        <StatCard
-          label="Practice Questions"
-          value={totalQuestions}
-          icon={FileQuestion}
-          subtext="With step-by-step solutions"
-          color="secondary"
-        />
-      </div>
 
       {/* Subchapter List */}
       <div className="space-y-4">
@@ -212,6 +195,3 @@ export const ChapterPage: React.FC = () => {
     </PageShell>
   );
 };
-
-// Import StatCard for the chapter stats
-import { StatCard } from '../components/ui/StatCard';

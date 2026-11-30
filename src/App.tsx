@@ -4,12 +4,14 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Layout } from './components/layout/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { HomePage } from './pages/HomePage';
+import { SubjectsPage } from './pages/SubjectsPage';
 import { SubjectPage } from './pages/SubjectPage';
 import { ChapterPage } from './pages/ChapterPage';
 import { SubchapterPage } from './pages/SubchapterPage';
 import { QuestionRedirect } from './pages/QuestionRedirect';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminPage } from './pages/AdminPage';
+import LoaderGrid from './components/ui/LoaderGrid';
 
 const ProtectedRoutes: React.FC = () => {
   const { isAuthenticated, loading } = useAuth();
@@ -17,7 +19,7 @@ const ProtectedRoutes: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-pulse text-muted-foreground text-sm">Loading...</div>
+        <LoaderGrid />
       </div>
     );
   }
@@ -30,6 +32,7 @@ const ProtectedRoutes: React.FC = () => {
     <Layout>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/subjects" element={<SubjectsPage />} />
         <Route path="/subjects/:subjectId" element={<SubjectPage />} />
         <Route path="/subjects/:subjectId/:chapterId" element={<ChapterPage />} />
         <Route path="/subjects/:subjectId/:chapterId/:subchapterId" element={<SubchapterPage />} />
