@@ -18,6 +18,38 @@ import { Button } from '../components/ui/Button';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 
+// Inline skill text — used as clipboard fallback when the file can't be fetched
+const SKILL_TEXT = `# QBank MCP Skill — AI Agent Instructions
+
+You are connected to **QBank**, an academic Question Bank for HSC students in Bangladesh.
+
+## Data Model
+Subject → Chapter → Subchapter/Topic → (Theory, Formulas, Questions, Artboard)
+
+## 29 MCP Tools
+Read: list_subjects, get_subject, list_chapters, get_chapter, list_subchapters, get_subchapter_detail, get_stats, search_content, get_artboard
+Write: create/update/delete for subjects, chapters, subchapters, questions, formulas, theory + bulk_create_questions, set_artboard, remove_artboard
+
+## LaTeX Rules
+- Inline: $...$  Display: $$...$$
+- Use \\dfrac not \\frac. Vectors: $\\vec{v}_{AB}$. Greek: $\\alpha$, $\\theta$
+- Units: $30\\ \\text{km/h}$. Degrees: $90^\\circ$
+- EVERY LaTeX expression must be wrapped in $ delimiters
+
+## Language: Bangla (বাংলা) for all content and tags
+
+## Questions: question_text + answer_text + solution_text (step-by-step with LaTeX) + difficulty (easy/medium/hard) + tags
+
+## Formulas: name (Bangla), latex (pure, no $ wrapper), description
+
+## Artboards (Excalidraw JSON via set_artboard)
+Elements: rectangle, ellipse, diamond, arrow, line, text
+Props: id, x, y, width, height, strokeColor, fontSize, fontFamily (2=normal)
+Arrows: width=horizontal, height=vertical (negative=up/left)
+
+Full docs: see docs/QBANK_MCP_SKILL.md in the repo.`;
+
+
 interface ApiKeyInfo {
   id: string;
   name: string;
@@ -153,18 +185,8 @@ export const AdminSettingsTab: React.FC = () => {
   }
 }`;
 
-  const skillUrl = 'https://raw.githubusercontent.com/SuvroGfz/q-bank/develop/docs/QBANK_MCP_SKILL.md';
-
   const copySkill = async () => {
-    try {
-      const res = await fetch(skillUrl);
-      if (!res.ok) throw new Error('Fetch failed');
-      const text = await res.text();
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // Fallback: copy the URL itself
-      await navigator.clipboard.writeText(skillUrl);
-    }
+    await navigator.clipboard.writeText(SKILL_TEXT);
     setSkillCopied(true);
     setTimeout(() => setSkillCopied(false), 2000);
   };
@@ -250,16 +272,6 @@ export const AdminSettingsTab: React.FC = () => {
               {skillCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {skillCopied ? 'Copied!' : 'Copy Skill to Clipboard'}
             </Button>
-            <a
-              href={skillUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button size="sm" variant="outline" className="gap-1.5 text-xs">
-                <ExternalLink className="h-3.5 w-3.5" />
-                View on GitHub
-              </Button>
-            </a>
             <Button
               size="sm"
               variant="ghost"
