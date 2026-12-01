@@ -290,8 +290,11 @@ export async function getRecentSubjects(limit = 4): Promise<SubjectRow[]> {
 
 export async function getRecentQuestions(limit = 5): Promise<(QuestionRow & {
   subchapter_name?: string;
+  subchapter_slug?: string;
   chapter_name?: string;
+  chapter_slug?: string;
   subject_name?: string;
+  subject_slug?: string;
 })[]> {
   const { data, error } = await supabase
     .from('questions')
@@ -301,7 +304,7 @@ export async function getRecentQuestions(limit = 5): Promise<(QuestionRow & {
   if (error) throw error;
   if (!data || data.length === 0) return [];
 
-  // Enrich with names for display
+  // Enrich with names and slugs for display & direct linking
   const enriched = [];
   for (const q of data) {
     const { data: sc } = await supabase
@@ -311,7 +314,9 @@ export async function getRecentQuestions(limit = 5): Promise<(QuestionRow & {
       .single();
 
     let chapterName = '';
+    let chapterSlug = '';
     let subjectName = '';
+    let subjectSlug = '';
     if (sc) {
       const { data: ch } = await supabase
         .from('chapters')
@@ -320,20 +325,25 @@ export async function getRecentQuestions(limit = 5): Promise<(QuestionRow & {
         .single();
       if (ch) {
         chapterName = ch.name;
+        chapterSlug = ch.slug;
         const { data: s } = await supabase
           .from('subjects')
-          .select('name')
+          .select('name, slug')
           .eq('id', ch.subject_id)
           .single();
         subjectName = s?.name || '';
+        subjectSlug = s?.slug || '';
       }
     }
 
     enriched.push({
       ...q,
       subchapter_name: sc?.name || '',
+      subchapter_slug: sc?.slug || '',
       chapter_name: chapterName,
+      chapter_slug: chapterSlug,
       subject_name: subjectName,
+      subject_slug: subjectSlug,
     });
   }
 

@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   HelpCircle,
   Lightbulb,
   Calculator,
@@ -13,6 +14,7 @@ import {
   Search,
   Filter,
   X,
+  ExternalLink,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
@@ -34,13 +36,15 @@ const QuestionItem: React.FC<{
   subjectSlug: string;
   chapterSlug: string;
   subchapterSlug: string;
-}> = ({ question, subjectSlug, chapterSlug, subchapterSlug }) => {
+  isFocused?: boolean;
+}> = ({ question, subjectSlug, chapterSlug, subchapterSlug, isFocused = false }) => {
   const [showAnswer, setShowAnswer] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
   const [copied, setCopied] = useState(false);
   const [artboardOpen, setArtboardOpen] = useState(false);
 
-  const questionUrl = `${window.location.origin}/subjects/${subjectSlug}/${chapterSlug}/${subchapterSlug}/q/${question.order}`;
+  const questionPath = `/subjects/${subjectSlug}/${chapterSlug}/${subchapterSlug}/q/${question.order}`;
+  const questionUrl = `${window.location.origin}${questionPath}`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(questionUrl);
@@ -49,9 +53,9 @@ const QuestionItem: React.FC<{
   };
 
   return (
-    <Card>
+    <Card id={`q-${question.order}`} className={isFocused ? 'border-primary/40 shadow-md' : undefined}>
       <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6 space-y-4">
-        {/* Header: Q number + difficulty + copy */}
+        {/* Header: Q number + difficulty + actions */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold">
@@ -59,16 +63,31 @@ const QuestionItem: React.FC<{
             </span>
             <DifficultyBadge difficulty={question.difficulty} />
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleCopy}
-            className="text-xs text-muted-foreground gap-1"
-            aria-label="Copy link to this question"
-          >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? 'Copied!' : 'Copy Link'}
-          </Button>
+          <div className="flex items-center gap-1">
+            {!isFocused && (
+              <Link to={questionPath} title="Open question in full view">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs text-muted-foreground gap-1"
+                  aria-label="Open question"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Open</span>
+                </Button>
+              </Link>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleCopy}
+              className="text-xs text-muted-foreground gap-1"
+              aria-label="Copy link to this question"
+            >
+              {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? 'Copied!' : 'Copy Link'}
+            </Button>
+          </div>
         </div>
 
         {/* Question text */}
@@ -195,14 +214,17 @@ const difficultyColors: Record<string, string> = {
 
 // ---- Main page ----
 export const SubchapterPage: React.FC = () => {
-  const { subjectId, chapterId, subchapterId } = useParams<{
+  const { subjectId, chapterId, subchapterId, questionOrder } = useParams<{
     subjectId: string;
     chapterId: string;
     subchapterId: string;
+    questionOrder?: string;
   }>();
+  const location = useLocation();
 
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [theoryArtboardOpen, setTheoryArtboardOpen] = useState(false);
 
   const { data, loading } = useAsync(
     () =>
@@ -214,6 +236,20 @@ export const SubchapterPage: React.FC = () => {
       ? `subchapter:${subjectId}/${chapterId}/${subchapterId}`
       : null
   );
+
+  // Support #q-N hash scrolling when viewing the full topic page
+  useEffect(() => {
+    if (!loading && data && location.hash) {
+      const targetId = location.hash.slice(1);
+      const timer = setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, data, location.hash]);
 
   // Filtered questions
   const filteredQuestions = useMemo(() => {
@@ -293,6 +329,94 @@ export const SubchapterPage: React.FC = () => {
     subjectName,
   } = data;
 
+  // Focused single-question mode when /q/:questionOrder is in the URL
+  if (questionOrder) {
+    const orderNum = Number(questionOrder);
+    const currentIndex = questions.findIndex((q) => q.order === orderNum);
+    const focusedQuestion = currentIndex >= 0 ? questions[currentIndex] : null;
+    const prevQuestion = currentIndex > 0 ? questions[currentIndex - 1] : null;
+    const nextQuestion =
+      currentIndex >= 0 && currentIndex < questions.length - 1
+        ? questions[currentIndex + 1]
+        : null;
+    const topicUrl = `/subjects/${subjectSlug}/${chapterSlug}/${subchapter.slug}`;
+
+    return (
+      <PageShell>
+        <Breadcrumb
+          items={[
+            { label: subjectName, to: `/subjects/${subjectSlug}` },
+            { label: chapterName, to: `/subjects/${subjectSlug}/${chapterSlug}` },
+            { label: subchapter.name, to: topicUrl },
+            { label: `Q${questionOrder}` },
+          ]}
+        />
+
+        <PageHeader
+          title={`${subchapter.name} — Q${questionOrder}`}
+          subtitle={subchapter.description || ''}
+          icon={<BookOpen className="h-6 w-6 text-primary" />}
+        >
+          <Link to={topicUrl}>
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>View all {questions.length} questions</span>
+            </Button>
+          </Link>
+        </PageHeader>
+
+        {focusedQuestion ? (
+          <div className="space-y-4">
+            <QuestionItem
+              question={focusedQuestion}
+              subjectSlug={subjectSlug}
+              chapterSlug={chapterSlug}
+              subchapterSlug={subchapter.slug}
+              isFocused
+            />
+
+            {/* Prev / Next question navigation */}
+            <div className="flex items-center justify-between pt-2">
+              {prevQuestion ? (
+                <Link to={`${topicUrl}/q/${prevQuestion.order}`}>
+                  <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Previous (Q{prevQuestion.order})</span>
+                  </Button>
+                </Link>
+              ) : (
+                <div />
+              )}
+
+              {nextQuestion && (
+                <Link to={`${topicUrl}/q/${nextQuestion.order}`}>
+                  <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                    <span>Next (Q{nextQuestion.order})</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : (
+          <EmptyState
+            icon={HelpCircle}
+            title="Question Not Found"
+            description={`Question Q${questionOrder} was not found in "${subchapter.name}".`}
+            actions={[
+              {
+                label: 'View All Questions in Topic',
+                icon: ArrowLeft,
+                onClick: () => window.location.assign(topicUrl),
+                variant: 'primary',
+              },
+            ]}
+          />
+        )}
+      </PageShell>
+    );
+  }
+
   return (
     <PageShell>
       {/* Breadcrumb */}
@@ -329,10 +453,24 @@ export const SubchapterPage: React.FC = () => {
             Theory & Concepts
           </h2>
           <Card>
-            <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6">
+            <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6 space-y-4">
               <div className="prose-sm text-foreground leading-relaxed">
                 <MathText>{theory.content}</MathText>
               </div>
+              {theory.artboard_data && (
+                <>
+                  <ArtboardThumbnail
+                    data={theory.artboard_data}
+                    onClick={() => setTheoryArtboardOpen(true)}
+                  />
+                  <ArtboardModal
+                    open={theoryArtboardOpen}
+                    onClose={() => setTheoryArtboardOpen(false)}
+                    data={theory.artboard_data}
+                    title={`${subchapter.name} — Theory Diagram`}
+                  />
+                </>
+              )}
             </CardContent>
           </Card>
         </section>

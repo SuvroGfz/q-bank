@@ -32,10 +32,17 @@ export interface SubchapterRow {
   created_at: string;
 }
 
+export interface ArtboardData {
+  elements: unknown[];
+  appState?: Record<string, unknown>;
+  files?: Record<string, unknown>;
+}
+
 export interface TheoryRow {
   id: string;
   subchapter_id: string;
   content: string;
+  artboard_data: ArtboardData | null;
   created_at: string;
   updated_at: string;
 }
@@ -47,12 +54,6 @@ export interface FormulaRow {
   latex: string;
   description: string | null;
   order: number;
-}
-
-export interface ArtboardData {
-  elements: unknown[];
-  appState?: Record<string, unknown>;
-  files?: Record<string, unknown>;
 }
 
 export interface QuestionRow {

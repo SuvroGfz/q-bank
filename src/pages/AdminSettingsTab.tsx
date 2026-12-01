@@ -26,9 +26,9 @@ You are connected to **QBank**, an academic Question Bank for HSC students in Ba
 ## Data Model
 Subject → Chapter → Subchapter/Topic → (Theory, Formulas, Questions, Artboard)
 
-## 29 MCP Tools
-Read: list_subjects, get_subject, list_chapters, get_chapter, list_subchapters, get_subchapter_detail, get_stats, search_content, get_artboard
-Write: create/update/delete for subjects, chapters, subchapters, questions, formulas, theory + bulk_create_questions, set_artboard, remove_artboard
+## 32 MCP Tools
+Read: list_subjects, get_subject, list_chapters, get_chapter, list_subchapters, get_subchapter_detail, get_stats, search_content, get_artboard, get_theory_artboard
+Write: create/update/delete for subjects, chapters, subchapters, questions, formulas, theory + bulk_create_questions, set_artboard, remove_artboard, set_theory_artboard, remove_theory_artboard
 
 ## LaTeX Rules
 - Inline: $...$  Display: $$...$$
@@ -259,7 +259,7 @@ export const AdminSettingsTab: React.FC = () => {
 
           <p className="text-sm text-muted-foreground">
             Install this skill in your AI agent so it knows how to use QBank properly —
-            data model, 29 tools, LaTeX formatting, Bangla content rules, artboard diagrams.
+            data model, 32 tools, LaTeX formatting, Bangla content rules, artboard diagrams.
           </p>
 
           <div className="flex flex-wrap gap-2">
@@ -289,7 +289,7 @@ export const AdminSettingsTab: React.FC = () => {
                 <h4 className="text-sm font-bold">QBank MCP Skill — AI Agent Instructions</h4>
                 <p className="text-muted-foreground">
                   This skill teaches AI agents the QBank data model (Subjects → Chapters → Topics → Questions/Theory/Formulas/Artboards),
-                  all 29 MCP tools, LaTeX formatting rules (vectors, subscripts, Greek letters, units),
+                  all 32 MCP tools, LaTeX formatting rules (vectors, subscripts, Greek letters, units),
                   Bangla content guidelines, and Excalidraw artboard diagram creation.
                 </p>
                 <h5 className="text-xs font-semibold mt-3">Key topics covered:</h5>

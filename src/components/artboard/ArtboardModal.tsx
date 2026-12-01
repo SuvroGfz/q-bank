@@ -4,9 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import type { ArtboardData } from '../../types';
 
 // Lazy-load the Excalidraw viewer — only fetched when modal actually opens
-const ExcalidrawViewer = React.lazy(
-  () => import('./ExcalidrawViewer')
-);
+const ExcalidrawViewer = React.lazy(() => import('./ExcalidrawViewer'));
 
 interface ArtboardModalProps {
   open: boolean;
@@ -18,6 +16,7 @@ interface ArtboardModalProps {
 /**
  * Full-screen modal that renders an Excalidraw artboard in view-only mode.
  * - Close via × button, Escape key, or clicking the backdrop
+ * - Locks page scroll completely so wheel/touch events stay inside the artboard
  * - Excalidraw bundle is lazy-loaded (only on first open)
  */
 export const ArtboardModal: React.FC<ArtboardModalProps> = ({
@@ -26,7 +25,6 @@ export const ArtboardModal: React.FC<ArtboardModalProps> = ({
   data,
   title,
 }) => {
-  // Close on Escape
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -35,14 +33,18 @@ export const ArtboardModal: React.FC<ArtboardModalProps> = ({
   );
 
   useEffect(() => {
-    if (open) {
-      document.addEventListener('keydown', handleKeyDown);
-      // Prevent body scroll while modal is open
-      document.body.style.overflow = 'hidden';
-    }
+    if (!open) return;
+
+    document.addEventListener('keydown', handleKeyDown);
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
     };
   }, [open, handleKeyDown]);
 
@@ -54,7 +56,7 @@ export const ArtboardModal: React.FC<ArtboardModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center"
+          className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain"
         >
           {/* Backdrop */}
           <motion.div
@@ -71,14 +73,16 @@ export const ArtboardModal: React.FC<ArtboardModalProps> = ({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="relative w-[95vw] h-[90vh] max-w-6xl bg-card rounded-xl border border-border shadow-2xl overflow-hidden z-10"
+            onWheel={(e) => e.stopPropagation()}
+            className="relative w-[95vw] h-[90vh] max-w-6xl bg-card rounded-xl border border-border shadow-2xl overflow-hidden z-10 overscroll-contain flex flex-col"
           >
             {/* Header bar */}
-            <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-4 py-3 bg-card/90 backdrop-blur-md border-b border-border">
+            <div className="shrink-0 z-20 flex items-center justify-between px-4 py-3 bg-card/95 backdrop-blur-md border-b border-border">
               <h3 className="text-sm font-semibold text-foreground truncate">
-                {title || '📐 Artboard Diagram'}
+                {title || 'Diagram'}
               </h3>
               <button
+                type="button"
                 onClick={onClose}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                 aria-label="Close artboard"
@@ -88,7 +92,7 @@ export const ArtboardModal: React.FC<ArtboardModalProps> = ({
             </div>
 
             {/* Excalidraw viewer */}
-            <div className="w-full h-full pt-12">
+            <div className="flex-1 min-h-0 w-full relative overflow-hidden">
               <React.Suspense
                 fallback={
                   <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
@@ -96,10 +100,7 @@ export const ArtboardModal: React.FC<ArtboardModalProps> = ({
                   </div>
                 }
               >
-                <ExcalidrawViewer
-                  data={data}
-                  className="w-full h-full"
-                />
+                <ExcalidrawViewer data={data} className="w-full h-full" />
               </React.Suspense>
             </div>
           </motion.div>

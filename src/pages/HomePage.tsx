@@ -6,6 +6,7 @@ import { StatCard } from '../components/ui/StatCard';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { PageSkeleton } from '../components/ui/LoadingSkeleton';
+import { MathText } from '../components/common/MathText';
 import LoaderGrid from '../components/ui/LoaderGrid';
 import { useAsync } from '../hooks/useAsync';
 import { getOverallStats, getRecentSubjects, getRecentQuestions } from '../data';
@@ -129,42 +130,61 @@ export const HomePage: React.FC = () => {
           <LoaderGrid />
         ) : (recentQuestions || []).length > 0 ? (
           <div className="space-y-2">
-            {(recentQuestions || []).map((q: QuestionRow & { subchapter_name?: string; chapter_name?: string; subject_name?: string }) => (
-              <Card key={q.id} className="hover:border-primary/30 transition-colors">
-                <CardContent className="p-4 pt-4 flex items-start gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                    <FileQuestion className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-foreground line-clamp-2">
-                      {q.question_text}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1.5 text-[11px] text-muted-foreground">
-                      {q.subject_name && <span>{q.subject_name}</span>}
-                      {q.chapter_name && (
-                        <>
-                          <span className="text-border">›</span>
-                          <span>{q.chapter_name}</span>
-                        </>
-                      )}
-                      {q.subchapter_name && (
-                        <>
-                          <span className="text-border">›</span>
-                          <span>{q.subchapter_name}</span>
-                        </>
-                      )}
-                      <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
-                        q.difficulty === 'hard' ? 'bg-red-500/10 text-red-500' :
-                        q.difficulty === 'easy' ? 'bg-emerald-500/10 text-emerald-500' :
-                        'bg-amber-500/10 text-amber-500'
-                      }`}>
-                        {q.difficulty}
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+            {(recentQuestions || []).map((q: QuestionRow & {
+              subchapter_name?: string;
+              subchapter_slug?: string;
+              chapter_name?: string;
+              chapter_slug?: string;
+              subject_name?: string;
+              subject_slug?: string;
+            }) => {
+              const questionLink =
+                q.subject_slug && q.chapter_slug && q.subchapter_slug
+                  ? `/subjects/${q.subject_slug}/${q.chapter_slug}/${q.subchapter_slug}/q/${q.order}`
+                  : `/q/${q.short_id}`;
+
+              return (
+                <Link key={q.id} to={questionLink} className="block group">
+                  <Card className="hover:shadow-md hover:border-primary/50 transition-all duration-200">
+                    <CardContent className="p-4 pt-4 flex items-start gap-3">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                        <FileQuestion className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm text-foreground line-clamp-2 group-hover:text-primary/90 transition-colors">
+                          <MathText asInline className="inline prose-p:my-0">
+                            {q.question_text}
+                          </MathText>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1.5 text-[11px] text-muted-foreground">
+                          {q.subject_name && <span>{q.subject_name}</span>}
+                          {q.chapter_name && (
+                            <>
+                              <span className="text-border">›</span>
+                              <span>{q.chapter_name}</span>
+                            </>
+                          )}
+                          {q.subchapter_name && (
+                            <>
+                              <span className="text-border">›</span>
+                              <span>{q.subchapter_name}</span>
+                            </>
+                          )}
+                          <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
+                            q.difficulty === 'hard' ? 'bg-red-500/10 text-red-500' :
+                            q.difficulty === 'easy' ? 'bg-emerald-500/10 text-emerald-500' :
+                            'bg-amber-500/10 text-amber-500'
+                          }`}>
+                            {q.difficulty}
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 mt-1 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+            })}
           </div>
         ) : (
           <Card>

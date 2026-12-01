@@ -458,6 +458,50 @@ const MCP_TOOLS: McpTool[] = [
     },
     requiresWrite: true,
   },
+  {
+    name: 'set_theory_artboard',
+    description: 'Attach an Excalidraw artboard diagram to a subchapter\'s Theory & Concepts section. Overwrites any existing theory artboard.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subchapter_id: { type: 'string', description: 'Subchapter UUID whose theory gets the diagram' },
+        elements: {
+          type: 'array',
+          items: { type: 'object' },
+          description: 'Array of Excalidraw elements (rectangle, ellipse, arrow, text, line, diamond, freedraw).',
+        },
+        appState: {
+          type: 'object',
+          description: 'Optional Excalidraw app state (e.g. viewBackgroundColor). Defaults to transparent.',
+        },
+      },
+      required: ['subchapter_id', 'elements'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'get_theory_artboard',
+    description: 'Get the artboard data attached to a subchapter\'s theory (returns null if none attached)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subchapter_id: { type: 'string', description: 'Subchapter UUID' },
+      },
+      required: ['subchapter_id'],
+    },
+  },
+  {
+    name: 'remove_theory_artboard',
+    description: 'Remove the artboard from a subchapter\'s theory',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subchapter_id: { type: 'string', description: 'Subchapter UUID' },
+      },
+      required: ['subchapter_id'],
+    },
+    requiresWrite: true,
+  },
 ];
 
 // ---- Tool execution ----
@@ -827,6 +871,70 @@ async function executeTool(
           .single();
         if (error) throw error;
         return { content: [{ type: 'text', text: `Artboard removed from question ${data.short_id}.` }] };
+      }
+
+      case 'set_theory_artboard': {
+        const artboardData = {
+          elements: args.elements,
+          appState: args.appState || { viewBackgroundColor: 'transparent' },
+          files: {},
+        };
+        const { data: existing } = await supabase
+          .from('theory')
+          .select('id')
+          .eq('subchapter_id', args.subchapter_id as string)
+          .single();
+
+        let result;
+        if (existing) {
+          const { data, error } = await supabase
+            .from('theory')
+            .update({ artboard_data: artboardData, updated_at: new Date().toISOString() })
+            .eq('id', existing.id)
+            .select('id, subchapter_id')
+            .single();
+          if (error) throw error;
+          result = data;
+        } else {
+          const { data, error } = await supabase
+            .from('theory')
+            .insert({ subchapter_id: args.subchapter_id, content: '', artboard_data: artboardData })
+            .select('id, subchapter_id')
+            .single();
+          if (error) throw error;
+          result = data;
+        }
+        const elCount = (args.elements as unknown[])?.length || 0;
+        return {
+          content: [{
+            type: 'text',
+            text: `Theory artboard set for subchapter ${result.subchapter_id} (${elCount} elements).`,
+          }],
+        };
+      }
+
+      case 'get_theory_artboard': {
+        const { data, error } = await supabase
+          .from('theory')
+          .select('id, subchapter_id, artboard_data')
+          .eq('subchapter_id', args.subchapter_id as string)
+          .single();
+        if (error) throw error;
+        if (!data.artboard_data) {
+          return { content: [{ type: 'text', text: `No artboard attached to theory for subchapter ${data.subchapter_id}.` }] };
+        }
+        return { content: [{ type: 'text', text: JSON.stringify(data.artboard_data, null, 2) }] };
+      }
+
+      case 'remove_theory_artboard': {
+        const { data, error } = await supabase
+          .from('theory')
+          .update({ artboard_data: null, updated_at: new Date().toISOString() })
+          .eq('subchapter_id', args.subchapter_id as string)
+          .select('id, subchapter_id')
+          .single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Theory artboard removed for subchapter ${data.subchapter_id}.` }] };
       }
 
       default:

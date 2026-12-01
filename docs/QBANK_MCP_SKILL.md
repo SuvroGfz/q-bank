@@ -40,6 +40,7 @@ Subject (e.g. "HSC Physics First Paper")
 | `create_formula` / `update_formula` / `delete_formula` | Manage formulas |
 | `save_theory` / `delete_theory` | Manage theory content |
 | `set_artboard` / `remove_artboard` | Attach/remove diagrams on questions |
+| `set_theory_artboard` / `get_theory_artboard` / `remove_theory_artboard` | Attach/read/remove diagrams on Theory & Concepts |
 
 ## Content Formatting Rules
 
