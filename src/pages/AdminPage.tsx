@@ -12,6 +12,7 @@ import {
   Shield,
   Settings,
   BookOpen,
+  BarChart3,
 } from 'lucide-react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { Card, CardContent } from '../components/ui/Card';
@@ -27,6 +28,7 @@ import {
   upsertTheory,
 } from '../data/admin';
 import { AdminSettingsTab } from './AdminSettingsTab';
+import { AdminInsightsTab } from './AdminInsightsTab';
 
 // ---- Reusable form field ----
 const Field: React.FC<{
@@ -76,7 +78,7 @@ const Toast: React.FC<{ message: string; type: 'success' | 'error'; onClose: () 
 export const AdminPage: React.FC = () => {
   const { isAdmin } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'content' | 'settings'>('content');
+  const [activeTab, setActiveTab] = useState<'insights' | 'content' | 'settings'>('insights');
 
   const [subjects, setSubjects] = useState<any[]>([]);
   const [chapters, setChapters] = useState<any[]>([]);
@@ -251,10 +253,21 @@ export const AdminPage: React.FC = () => {
       />
 
       {/* Tabs */}
-      <div className="flex gap-1 p-1 rounded-lg bg-muted/50 border border-border mb-6">
+      <div className="flex gap-1 p-1 rounded-lg bg-muted/50 border border-border mb-6 overflow-x-auto">
+        <button
+          onClick={() => setActiveTab('insights')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all cursor-pointer shrink-0 ${
+            activeTab === 'insights'
+              ? 'bg-background text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <BarChart3 className="h-4 w-4" />
+          Insights
+        </button>
         <button
           onClick={() => setActiveTab('content')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all cursor-pointer shrink-0 ${
             activeTab === 'content'
               ? 'bg-background text-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground'
@@ -265,7 +278,7 @@ export const AdminPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('settings')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all cursor-pointer shrink-0 ${
             activeTab === 'settings'
               ? 'bg-background text-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground'
@@ -275,6 +288,9 @@ export const AdminPage: React.FC = () => {
           MCP Settings
         </button>
       </div>
+
+      {/* Insights Tab */}
+      {activeTab === 'insights' && <AdminInsightsTab />}
 
       {/* Settings Tab */}
       {activeTab === 'settings' && <AdminSettingsTab />}

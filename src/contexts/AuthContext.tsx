@@ -33,20 +33,58 @@ export const useAuth = () => useContext(AuthContext);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [dbRole, setDbRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const syncUserProfile = async (currentUser: User, isNewSignIn = false) => {
+    try {
+      const meta = currentUser.user_metadata || {};
+      const payload: Record<string, unknown> = {
+        id: currentUser.id,
+        email: currentUser.email ?? null,
+        full_name: meta.full_name || meta.name || null,
+        avatar_url: meta.avatar_url || meta.picture || null,
+      };
+      if (isNewSignIn || currentUser.last_sign_in_at) {
+        payload.last_sign_in_at = isNewSignIn
+          ? new Date().toISOString()
+          : currentUser.last_sign_in_at;
+      }
+
+      const { data } = await supabase
+        .from('profiles')
+        .upsert(payload, { onConflict: 'id' })
+        .select('role')
+        .single();
+
+      if (data?.role) {
+        setDbRole(data.role);
+      }
+    } catch {
+      // Non-blocking: ignore if profiles table is not created yet
+    }
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+      if (session?.user) {
+        syncUserProfile(session.user, false);
+      }
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);
+        if (session?.user) {
+          syncUserProfile(session.user, event === 'SIGNED_IN');
+        } else {
+          setDbRole(null);
+        }
       }
     );
 
@@ -73,7 +111,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const isAuthenticated = !!session;
-  const isAdmin = !!user?.email && ADMIN_EMAILS.includes(user.email);
+  const isAdmin =
+    dbRole === 'admin' ||
+    (!!user?.email && ADMIN_EMAILS.includes(user.email));
 
   return (
     <AuthContext.Provider
