@@ -1,12 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
+import { isAdminEmail } from '@qbank/shared';
 import { supabase } from '../lib/supabase';
-
-const ADMIN_EMAILS = [
-  'gazisn870@gmail.com',
-  'gfzs.mac.870.1@gmail.com',
-  'gfzs.s23u.1@gmail.com',
-];
 
 interface AuthContextType {
   user: User | null;
@@ -111,9 +106,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const isAuthenticated = !!session;
-  const isAdmin =
-    dbRole === 'admin' ||
-    (!!user?.email && ADMIN_EMAILS.includes(user.email));
+  const isAdmin = dbRole === 'admin' || isAdminEmail(user?.email);
 
   return (
     <AuthContext.Provider
