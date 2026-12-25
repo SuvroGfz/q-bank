@@ -21,6 +21,7 @@ export const ArtboardThumbnail: React.FC<ArtboardThumbnailProps> = ({
 }) => {
   const isDark = useIsDarkMode();
   const svgContainerRef = useRef<HTMLDivElement>(null);
+  const hasRenderedRef = useRef(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
@@ -51,19 +52,23 @@ export const ArtboardThumbnail: React.FC<ArtboardThumbnailProps> = ({
 
         if (cancelled || !svgContainerRef.current) return;
 
-        svg.style.width = '100%';
+        svg.style.maxWidth = '100%';
+        svg.style.width = 'auto';
         svg.style.height = 'auto';
         svg.style.maxHeight = '320px';
         svg.style.display = 'block';
 
         svgContainerRef.current.replaceChildren(svg);
+        hasRenderedRef.current = true;
         setStatus('ready');
       } catch {
         if (!cancelled) setStatus('error');
       }
     }
 
-    setStatus('loading');
+    if (!hasRenderedRef.current) {
+      setStatus('loading');
+    }
     renderPreview();
 
     return () => {
@@ -75,6 +80,7 @@ export const ArtboardThumbnail: React.FC<ArtboardThumbnailProps> = ({
     <button
       type="button"
       onClick={onClick}
+      data-artboard-loading={status === 'loading' ? 'true' : 'false'}
       className={cn(
         'group relative w-full overflow-hidden rounded-xl border border-border',
         'bg-white/90 dark:bg-zinc-900/70 hover:border-primary/50 hover:shadow-md',
@@ -108,7 +114,7 @@ export const ArtboardThumbnail: React.FC<ArtboardThumbnailProps> = ({
       />
 
       {/* Subtle expand pill in corner */}
-      <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-background/85 backdrop-blur-sm border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground shadow-sm group-hover:text-primary group-hover:border-primary/40 transition-colors">
+      <div className="no-print absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-background/85 backdrop-blur-sm border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground shadow-sm group-hover:text-primary group-hover:border-primary/40 transition-colors">
         <Maximize2 className="h-3 w-3" />
         <span>Expand</span>
       </div>

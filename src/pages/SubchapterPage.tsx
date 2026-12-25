@@ -15,6 +15,7 @@ import {
   Filter,
   X,
   ExternalLink,
+  FileDown,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
@@ -25,6 +26,7 @@ import { Card, CardContent } from '../components/ui/Card';
 import { PageSkeleton } from '../components/ui/LoadingSkeleton';
 import { MathText } from '../components/common/MathText';
 import { DifficultyBadge } from '../components/common/DifficultyBadge';
+import { ExportPdfModal, type ExportPdfOptions } from '../components/common/ExportPdfModal';
 import { ArtboardThumbnail, ArtboardModal } from '../components/artboard';
 import { useAsync } from '../hooks/useAsync';
 import { getSubchapterDetail } from '../data';
@@ -37,11 +39,16 @@ const QuestionItem: React.FC<{
   chapterSlug: string;
   subchapterSlug: string;
   isFocused?: boolean;
-}> = ({ question, subjectSlug, chapterSlug, subchapterSlug, isFocused = false }) => {
+  printConfig?: ExportPdfOptions | null;
+}> = ({ question, subjectSlug, chapterSlug, subchapterSlug, isFocused = false, printConfig = null }) => {
   const [showAnswer, setShowAnswer] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
   const [copied, setCopied] = useState(false);
   const [artboardOpen, setArtboardOpen] = useState(false);
+
+  const effectiveShowAnswer = printConfig ? printConfig.includeAnswers : showAnswer;
+  const effectiveShowSolution = printConfig ? printConfig.includeSolutions : showSolution;
+  const showArtboard = !printConfig || printConfig.includeArtboards;
 
   const questionPath = `/subjects/${subjectSlug}/${chapterSlug}/${subchapterSlug}/q/${question.order}`;
   const questionUrl = `${window.location.origin}${questionPath}`;
@@ -53,7 +60,10 @@ const QuestionItem: React.FC<{
   };
 
   return (
-    <Card id={`q-${question.order}`} className={isFocused ? 'border-primary/40 shadow-md' : undefined}>
+    <Card
+      id={`q-${question.order}`}
+      className={`print-card ${isFocused ? 'border-primary/40 shadow-md' : ''}`}
+    >
       <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6 space-y-4">
         {/* Header: Q number + difficulty + actions */}
         <div className="flex items-center justify-between gap-3">
@@ -63,7 +73,7 @@ const QuestionItem: React.FC<{
             </span>
             <DifficultyBadge difficulty={question.difficulty} />
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 no-print">
             {!isFocused && (
               <Link to={questionPath} title="Open question in full view">
                 <Button
@@ -96,8 +106,8 @@ const QuestionItem: React.FC<{
         </div>
 
         {/* Artboard diagram (if attached) */}
-        {question.artboard_data && (
-          <>
+        {question.artboard_data && showArtboard && (
+          <div className="print-avoid-break">
             <ArtboardThumbnail
               data={question.artboard_data}
               onClick={() => setArtboardOpen(true)}
@@ -108,7 +118,7 @@ const QuestionItem: React.FC<{
               data={question.artboard_data}
               title={`Q${question.order} — Diagram`}
             />
-          </>
+          </div>
         )}
 
         {/* Tags */}
@@ -126,7 +136,7 @@ const QuestionItem: React.FC<{
         )}
 
         {/* Toggle buttons */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 no-print">
           {question.answer_text && (
             <Button
               variant={showAnswer ? 'primary' : 'outline'}
@@ -152,46 +162,72 @@ const QuestionItem: React.FC<{
         </div>
 
         {/* Answer */}
-        <AnimatePresence>
-          {showAnswer && question.answer_text && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <div className="p-4 rounded-lg bg-emerald-500/5 border border-emerald-500/20">
-                <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2 uppercase tracking-wide">
-                  ✅ Answer
-                </p>
-                <div className="text-sm text-foreground">
-                  <MathText>{question.answer_text}</MathText>
-                </div>
+        {printConfig ? (
+          effectiveShowAnswer && question.answer_text && (
+            <div className="p-4 rounded-lg bg-emerald-500/5 border border-emerald-500/20">
+              <p className="text-xs font-semibold text-emerald-600 mb-2 uppercase tracking-wide">
+                ✅ Answer
+              </p>
+              <div className="text-sm text-foreground">
+                <MathText>{question.answer_text}</MathText>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          )
+        ) : (
+          <AnimatePresence>
+            {effectiveShowAnswer && question.answer_text && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="overflow-hidden"
+              >
+                <div className="p-4 rounded-lg bg-emerald-500/5 border border-emerald-500/20">
+                  <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2 uppercase tracking-wide">
+                    ✅ Answer
+                  </p>
+                  <div className="text-sm text-foreground">
+                    <MathText>{question.answer_text}</MathText>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
 
         {/* Solution */}
-        <AnimatePresence>
-          {showSolution && question.solution_text && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20">
-                <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-2 uppercase tracking-wide">
-                  💡 Step-by-Step Solution
-                </p>
-                <div className="text-sm text-foreground leading-relaxed">
-                  <MathText>{question.solution_text}</MathText>
-                </div>
+        {printConfig ? (
+          effectiveShowSolution && question.solution_text && (
+            <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20">
+              <p className="text-xs font-semibold text-amber-600 mb-2 uppercase tracking-wide">
+                💡 Step-by-Step Solution
+              </p>
+              <div className="text-sm text-foreground leading-relaxed">
+                <MathText>{question.solution_text}</MathText>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          )
+        ) : (
+          <AnimatePresence>
+            {effectiveShowSolution && question.solution_text && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="overflow-hidden"
+              >
+                <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20">
+                  <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-2 uppercase tracking-wide">
+                    💡 Step-by-Step Solution
+                  </p>
+                  <div className="text-sm text-foreground leading-relaxed">
+                    <MathText>{question.solution_text}</MathText>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
       </CardContent>
     </Card>
   );
@@ -225,6 +261,38 @@ export const SubchapterPage: React.FC = () => {
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [theoryArtboardOpen, setTheoryArtboardOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [printConfig, setPrintConfig] = useState<ExportPdfOptions | null>(null);
+
+  const handleStartExport = (options: ExportPdfOptions) => {
+    setExportModalOpen(false);
+    const wasDark = document.documentElement.classList.contains('dark');
+    if (wasDark) {
+      document.documentElement.classList.remove('dark');
+    }
+    setPrintConfig(options);
+
+    const cleanup = () => {
+      setPrintConfig(null);
+      if (wasDark) {
+        document.documentElement.classList.add('dark');
+      }
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+
+    // Wait for React commit + all ArtboardThumbnail SVGs to finish rendering before printing
+    const start = Date.now();
+    const waitAndPrint = () => {
+      const stillLoading = document.querySelectorAll('[data-artboard-loading="true"]').length > 0;
+      if (!stillLoading || Date.now() - start > 2500) {
+        window.print();
+      } else {
+        setTimeout(waitAndPrint, 60);
+      }
+    };
+    setTimeout(waitAndPrint, 200);
+  };
 
   const { data, loading } = useAsync(
     () =>
@@ -343,40 +411,76 @@ export const SubchapterPage: React.FC = () => {
 
     return (
       <PageShell>
-        <Breadcrumb
-          items={[
-            { label: subjectName, to: `/subjects/${subjectSlug}` },
-            { label: chapterName, to: `/subjects/${subjectSlug}/${chapterSlug}` },
-            { label: subchapter.name, to: topicUrl },
-            { label: `Q${questionOrder}` },
-          ]}
-        />
+        <div className="no-print">
+          <Breadcrumb
+            items={[
+              { label: subjectName, to: `/subjects/${subjectSlug}` },
+              { label: chapterName, to: `/subjects/${subjectSlug}/${chapterSlug}` },
+              { label: subchapter.name, to: topicUrl },
+              { label: `Q${questionOrder}` },
+            ]}
+          />
+        </div>
 
         <PageHeader
           title={`${subchapter.name} — Q${questionOrder}`}
           subtitle={subchapter.description || ''}
           icon={<BookOpen className="h-6 w-6 text-primary" />}
         >
-          <Link to={topicUrl}>
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>View all {questions.length} questions</span>
-            </Button>
-          </Link>
+          <div className="flex items-center gap-2 no-print">
+            {focusedQuestion && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setExportModalOpen(true)}
+                className="gap-1.5 text-xs"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                <span>Export PDF</span>
+              </Button>
+            )}
+            <Link to={topicUrl}>
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>View all {questions.length} questions</span>
+              </Button>
+            </Link>
+          </div>
         </PageHeader>
 
         {focusedQuestion ? (
           <div className="space-y-4">
+            {/* Print-only handout header with embedded link */}
+            <div className="hidden print:flex items-center justify-between gap-4 border-b border-slate-300 pb-2 mb-3">
+              <div className="min-w-0">
+                <div className="text-xs text-slate-600 font-medium">
+                  {subjectName} › {chapterName} › {subchapter.name} › Q{questionOrder}
+                </div>
+                <a
+                  href={`${window.location.origin}${topicUrl}/q/${questionOrder}`}
+                  className="inline-block mt-0.5 text-[11px] font-medium text-teal-700 underline"
+                >
+                  View question online on QBank ↗
+                </a>
+              </div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 shrink-0">
+                {printConfig && (printConfig.includeAnswers || printConfig.includeSolutions)
+                  ? 'Study Guide'
+                  : 'Practice Worksheet'}
+              </div>
+            </div>
+
             <QuestionItem
               question={focusedQuestion}
               subjectSlug={subjectSlug}
               chapterSlug={chapterSlug}
               subchapterSlug={subchapter.slug}
               isFocused
+              printConfig={printConfig}
             />
 
             {/* Prev / Next question navigation */}
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex items-center justify-between pt-2 no-print">
               {prevQuestion ? (
                 <Link to={`${topicUrl}/q/${prevQuestion.order}`}>
                   <Button variant="outline" size="sm" className="gap-1.5 text-xs">
@@ -413,23 +517,59 @@ export const SubchapterPage: React.FC = () => {
             ]}
           />
         )}
+
+        <ExportPdfModal
+          open={exportModalOpen}
+          onClose={() => setExportModalOpen(false)}
+          onExport={handleStartExport}
+          topicName={`${subchapter.name} — Q${questionOrder}`}
+          isSingleQuestion
+          hasTheory={false}
+          hasFormulas={false}
+          questionCount={focusedQuestion ? 1 : 0}
+        />
       </PageShell>
     );
   }
 
+  const showTheorySection = !!theory && (!printConfig || printConfig.includeTheory);
+  const showFormulasSection = formulas.length > 0 && (!printConfig || printConfig.includeFormulas);
+
   return (
     <PageShell>
+      {/* Print-only branded handout header with embedded link */}
+      <div className="hidden print:flex items-center justify-between gap-4 border-b border-slate-300 pb-2 mb-3">
+        <div className="min-w-0">
+          <div className="text-xs text-slate-600 font-medium">
+            {subjectName} › {chapterName} › {subchapter.name}
+          </div>
+          <a
+            href={`${window.location.origin}/subjects/${subjectSlug}/${chapterSlug}/${subchapter.slug}`}
+            className="inline-block mt-0.5 text-[11px] font-medium text-teal-700 underline"
+          >
+            View interactive topic online on QBank ↗
+          </a>
+        </div>
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 shrink-0">
+          {printConfig && (printConfig.includeAnswers || printConfig.includeSolutions)
+            ? 'Study Guide'
+            : 'Practice Worksheet'}
+        </div>
+      </div>
+
       {/* Breadcrumb */}
-      <Breadcrumb
-        items={[
-          { label: subjectName, to: `/subjects/${subjectSlug}` },
-          {
-            label: chapterName,
-            to: `/subjects/${subjectSlug}/${chapterSlug}`,
-          },
-          { label: subchapter.name },
-        ]}
-      />
+      <div className="no-print">
+        <Breadcrumb
+          items={[
+            { label: subjectName, to: `/subjects/${subjectSlug}` },
+            {
+              label: chapterName,
+              to: `/subjects/${subjectSlug}/${chapterSlug}`,
+            },
+            { label: subchapter.name },
+          ]}
+        />
+      </div>
 
       {/* Header */}
       <PageHeader
@@ -437,28 +577,39 @@ export const SubchapterPage: React.FC = () => {
         subtitle={subchapter.description || ''}
         icon={<BookOpen className="h-6 w-6 text-primary" />}
       >
-        <Link to={`/subjects/${subjectSlug}/${chapterSlug}`}>
-          <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to {chapterName}</span>
+        <div className="flex items-center gap-2 no-print">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setExportModalOpen(true)}
+            className="gap-1.5 text-xs"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            <span>Export PDF</span>
           </Button>
-        </Link>
+          <Link to={`/subjects/${subjectSlug}/${chapterSlug}`}>
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to {chapterName}</span>
+            </Button>
+          </Link>
+        </div>
       </PageHeader>
 
       {/* Theory Section */}
-      {theory && (
+      {showTheorySection && theory && (
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
             <Lightbulb className="h-5 w-5 text-amber-500" />
             Theory & Concepts
           </h2>
-          <Card>
+          <Card className="print-card">
             <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6 space-y-4">
               <div className="prose-sm text-foreground leading-relaxed">
                 <MathText>{theory.content}</MathText>
               </div>
-              {theory.artboard_data && (
-                <>
+              {theory.artboard_data && (!printConfig || printConfig.includeArtboards) && (
+                <div className="print-avoid-break">
                   <ArtboardThumbnail
                     data={theory.artboard_data}
                     onClick={() => setTheoryArtboardOpen(true)}
@@ -469,7 +620,7 @@ export const SubchapterPage: React.FC = () => {
                     data={theory.artboard_data}
                     title={`${subchapter.name} — Theory Diagram`}
                   />
-                </>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -477,7 +628,7 @@ export const SubchapterPage: React.FC = () => {
       )}
 
       {/* Key Formulas */}
-      {formulas.length > 0 && (
+      {showFormulasSection && (
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
             <Calculator className="h-5 w-5 text-blue-500" />
@@ -485,7 +636,7 @@ export const SubchapterPage: React.FC = () => {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {formulas.map((f) => (
-              <Card key={f.id}>
+              <Card key={f.id} className="print-card print-avoid-break">
                 <CardContent className="p-4 pt-4 space-y-2">
                   <h4 className="text-sm font-semibold text-foreground">
                     {f.name}
@@ -508,12 +659,12 @@ export const SubchapterPage: React.FC = () => {
       {/* Questions */}
       <section className="space-y-4">
         <h2 className="text-lg font-bold text-foreground">
-          Practice Questions ({questions.length})
+          Practice Questions ({filteredQuestions.length})
         </h2>
 
         {/* Filters Bar */}
         {questions.length > 0 && (
-          <div className="space-y-3">
+          <div className="space-y-3 no-print">
             {/* Search bar */}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
@@ -603,6 +754,7 @@ export const SubchapterPage: React.FC = () => {
                   subjectSlug={subjectSlug}
                   chapterSlug={chapterSlug}
                   subchapterSlug={subchapter.slug}
+                  printConfig={printConfig}
                 />
               ))}
             </div>
@@ -632,6 +784,16 @@ export const SubchapterPage: React.FC = () => {
           />
         )}
       </section>
+
+      <ExportPdfModal
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        onExport={handleStartExport}
+        topicName={subchapter.name}
+        hasTheory={!!theory}
+        hasFormulas={formulas.length > 0}
+        questionCount={filteredQuestions.length}
+      />
     </PageShell>
   );
 };

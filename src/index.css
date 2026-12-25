@@ -215,3 +215,85 @@
               -0.5em -1em rgba(233, 169, 32, 0.75);
   }
 }
+
+/* ---- Print / Save as PDF Styles ---- */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 14mm 16mm 14mm;
+
+    @top-left {
+      content: "";
+    }
+    @top-center {
+      content: "";
+    }
+    @top-right {
+      content: "";
+    }
+    @bottom-left {
+      content: "QBank — Question Bank & Solutions";
+      font-size: 8.5pt;
+      color: #64748b;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-size: 8.5pt;
+      color: #64748b;
+    }
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide app chrome and interactive-only UI */
+  header,
+  aside,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  /* Reset layout offsets from fixed header/sidebar */
+  main {
+    margin-left: 0 !important;
+    padding-top: 0 !important;
+    min-height: auto !important;
+  }
+
+  .pt-16 {
+    padding-top: 0 !important;
+  }
+
+  /* Clean white-paper cards — allow tall cards (Theory, long Questions) to flow across pages */
+  .print-card {
+    box-shadow: none !important;
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  /* Prevent splitting small elements (formula cards, diagrams) or orphan headings */
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-avoid-break svg {
+    max-width: 100% !important;
+    max-height: 115mm !important;
+    width: auto !important;
+    height: auto !important;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}

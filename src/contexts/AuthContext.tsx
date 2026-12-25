@@ -8,11 +8,15 @@ const ADMIN_EMAILS = [
   'gfzs.s23u.1@gmail.com',
 ];
 
+export type AccountStatus = 'active' | 'disabled';
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isDisabled: boolean;
+  userStatus: AccountStatus;
   loading: boolean;
   signInWithGoogleToken: (credential: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -23,6 +27,8 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   isAuthenticated: false,
   isAdmin: false,
+  isDisabled: false,
+  userStatus: 'active',
   loading: true,
   signInWithGoogleToken: async () => {},
   signOut: async () => {},
@@ -34,6 +40,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [dbRole, setDbRole] = useState<string | null>(null);
+  const [userStatus, setUserStatus] = useState<AccountStatus>('active');
   const [loading, setLoading] = useState(true);
 
   const syncUserProfile = async (currentUser: User, isNewSignIn = false) => {
@@ -54,14 +61,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { data } = await supabase
         .from('profiles')
         .upsert(payload, { onConflict: 'id' })
-        .select('role')
+        .select('role, status')
         .single();
 
       if (data?.role) {
         setDbRole(data.role);
       }
+      if (data?.status === 'disabled' || data?.status === 'active') {
+        setUserStatus(data.status);
+      }
     } catch {
-      // Non-blocking: ignore if profiles table is not created yet
+      // Non-blocking: ignore if profiles table or status column is not created yet
     }
   };
 
@@ -84,6 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           syncUserProfile(session.user, event === 'SIGNED_IN');
         } else {
           setDbRole(null);
+          setUserStatus('active');
         }
       }
     );
@@ -114,6 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isAdmin =
     dbRole === 'admin' ||
     (!!user?.email && ADMIN_EMAILS.includes(user.email));
+  const isDisabled = !isAdmin && userStatus === 'disabled';
 
   return (
     <AuthContext.Provider
@@ -122,6 +134,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         session,
         isAuthenticated,
         isAdmin,
+        isDisabled,
+        userStatus,
         loading,
         signInWithGoogleToken,
         signOut,
