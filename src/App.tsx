@@ -12,9 +12,11 @@ import { QuestionRedirect } from './pages/QuestionRedirect';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminPage } from './pages/AdminPage';
 import LoaderGrid from './components/ui/LoaderGrid';
+import { ShieldAlert, LogOut } from 'lucide-react';
+import { Button } from './components/ui/Button';
 
 const ProtectedRoutes: React.FC = () => {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, isDisabled, user, signOut, loading } = useAuth();
 
   if (loading) {
     return (
@@ -26,6 +28,33 @@ const ProtectedRoutes: React.FC = () => {
 
   if (!isAuthenticated) {
     return <LoginPage />;
+  }
+
+  if (isDisabled) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background px-4">
+        <div className="max-w-md w-full rounded-2xl border border-border bg-card p-8 text-center shadow-lg space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-500/10 text-rose-500">
+            <ShieldAlert className="h-7 w-7" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-xl font-bold text-foreground">Account Disabled</h1>
+            <p className="text-sm text-muted-foreground">
+              Your account ({user?.email || 'signed-in user'}) has been disabled by an administrator.
+              Please contact an admin if you believe this is a mistake.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => signOut()}
+            className="gap-2 w-full justify-center"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign Out
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -13,6 +13,7 @@ import {
   Settings,
   BookOpen,
   BarChart3,
+  Users,
 } from 'lucide-react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { Card, CardContent } from '../components/ui/Card';
@@ -29,6 +30,7 @@ import {
 } from '../data/admin';
 import { AdminSettingsTab } from './AdminSettingsTab';
 import { AdminInsightsTab } from './AdminInsightsTab';
+import { AdminUsersTab } from './AdminUsersTab';
 
 // ---- Reusable form field ----
 const Field: React.FC<{
@@ -78,7 +80,7 @@ const Toast: React.FC<{ message: string; type: 'success' | 'error'; onClose: () 
 export const AdminPage: React.FC = () => {
   const { isAdmin } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'insights' | 'content' | 'settings'>('insights');
+  const [activeTab, setActiveTab] = useState<'insights' | 'users' | 'content' | 'settings'>('insights');
 
   const [subjects, setSubjects] = useState<any[]>([]);
   const [chapters, setChapters] = useState<any[]>([]);
@@ -266,6 +268,17 @@ export const AdminPage: React.FC = () => {
           Insights
         </button>
         <button
+          onClick={() => setActiveTab('users')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all cursor-pointer shrink-0 ${
+            activeTab === 'users'
+              ? 'bg-background text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Users className="h-4 w-4" />
+          Users
+        </button>
+        <button
           onClick={() => setActiveTab('content')}
           className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all cursor-pointer shrink-0 ${
             activeTab === 'content'
@@ -291,6 +304,9 @@ export const AdminPage: React.FC = () => {
 
       {/* Insights Tab */}
       {activeTab === 'insights' && <AdminInsightsTab />}
+
+      {/* Users Tab */}
+      {activeTab === 'users' && <AdminUsersTab />}
 
       {/* Settings Tab */}
       {activeTab === 'settings' && <AdminSettingsTab />}
