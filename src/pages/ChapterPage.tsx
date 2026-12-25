@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   BookOpen,
@@ -18,6 +18,7 @@ import { Card, CardContent } from '../components/ui/Card';
 import { PageSkeleton } from '../components/ui/LoadingSkeleton';
 import { useAsync } from '../hooks/useAsync';
 import { getChapterBySlug, getSubchaptersForChapter } from '../data';
+import { recordRecentVisit } from '../lib/recentlyVisited';
 import type { SubchapterMeta } from '../types';
 
 const SubchapterCard: React.FC<{ sc: SubchapterMeta; index: number }> = ({ sc, index }) => (
@@ -92,6 +93,17 @@ export const ChapterPage: React.FC = () => {
     [subjectId, chapterId],
     subjectId && chapterId ? `subchapters:${subjectId}/${chapterId}` : null
   );
+
+  useEffect(() => {
+    if (chapterData) {
+      recordRecentVisit({
+        path: `/subjects/${chapterData.subject.slug}/${chapterData.chapter.slug}`,
+        title: chapterData.chapter.name,
+        subtitle: chapterData.subject.name,
+        type: 'chapter',
+      });
+    }
+  }, [chapterData]);
 
   if (loadingChapter || loadingSubs) {
     return (

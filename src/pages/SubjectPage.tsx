@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Layers, HelpCircle, ArrowLeft } from 'lucide-react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button';
 import { PageSkeleton } from '../components/ui/LoadingSkeleton';
 import { useAsync } from '../hooks/useAsync';
 import { getSubjectBySlug, getChaptersForSubject } from '../data';
+import { recordRecentVisit } from '../lib/recentlyVisited';
 
 export const SubjectPage: React.FC = () => {
   const { subjectId } = useParams<{ subjectId: string }>();
@@ -24,6 +25,17 @@ export const SubjectPage: React.FC = () => {
     [subjectId],
     subjectId ? `chapters:${subjectId}` : null
   );
+
+  useEffect(() => {
+    if (subject) {
+      recordRecentVisit({
+        path: `/subjects/${subject.slug}`,
+        title: subject.name,
+        subtitle: 'Subject',
+        type: 'subject',
+      });
+    }
+  }, [subject]);
 
   if (loadingSubject || loadingChapters) {
     return (

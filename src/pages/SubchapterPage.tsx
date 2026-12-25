@@ -30,6 +30,7 @@ import { ExportPdfModal, type ExportPdfOptions } from '../components/common/Expo
 import { ArtboardThumbnail, ArtboardModal } from '../components/artboard';
 import { useAsync } from '../hooks/useAsync';
 import { getSubchapterDetail } from '../data';
+import { recordRecentVisit } from '../lib/recentlyVisited';
 import type { QuestionRow, Difficulty } from '../types';
 
 // ---- Question Card for this page ----
@@ -318,6 +319,27 @@ export const SubchapterPage: React.FC = () => {
       return () => clearTimeout(timer);
     }
   }, [loading, data, location.hash]);
+
+  // Record visit in sessionStorage for Dashboard "Recently Visited"
+  useEffect(() => {
+    if (!data) return;
+    const basePath = `/subjects/${data.subjectSlug}/${data.chapterSlug}/${data.subchapter.slug}`;
+    if (questionOrder) {
+      recordRecentVisit({
+        path: `${basePath}/q/${questionOrder}`,
+        title: `${data.subchapter.name} — Q${questionOrder}`,
+        subtitle: `${data.subjectName} › ${data.chapterName}`,
+        type: 'question',
+      });
+    } else {
+      recordRecentVisit({
+        path: basePath,
+        title: data.subchapter.name,
+        subtitle: `${data.subjectName} › ${data.chapterName}`,
+        type: 'topic',
+      });
+    }
+  }, [data, questionOrder]);
 
   // Filtered questions
   const filteredQuestions = useMemo(() => {

@@ -1,6 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Layers, CheckCircle2, ArrowRight, FileQuestion, Clock, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  Layers,
+  CheckCircle2,
+  ArrowRight,
+  FileQuestion,
+  Clock,
+  Sparkles,
+  History,
+  Trash2,
+} from 'lucide-react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { StatCard } from '../components/ui/StatCard';
 import { Card, CardContent } from '../components/ui/Card';
@@ -10,24 +20,48 @@ import { MathText } from '../components/common/MathText';
 import LoaderGrid from '../components/ui/LoaderGrid';
 import { useAsync } from '../hooks/useAsync';
 import { getOverallStats, getRecentSubjects, getRecentQuestions } from '../data';
+import {
+  getRecentVisits,
+  clearRecentVisits,
+  type RecentVisitItem,
+} from '../lib/recentlyVisited';
 import type { SubjectRow, QuestionRow } from '../types';
 
+const DASHBOARD_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+const VISIT_BADGE_STYLES: Record<RecentVisitItem['type'], string> = {
+  subject: 'bg-primary/10 text-primary border-primary/20',
+  chapter: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+  topic: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+  question: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+};
+
 export const HomePage: React.FC = () => {
+  const [recentVisits, setRecentVisits] = useState<RecentVisitItem[]>(() => getRecentVisits());
+
   const { data: stats, loading: loadingStats } = useAsync(
     () => getOverallStats(),
     [],
-    'home:stats'
+    'home:stats',
+    DASHBOARD_CACHE_TTL_MS
   );
   const { data: recentSubjects, loading: loadingSubjects } = useAsync(
     () => getRecentSubjects(4),
     [],
-    'home:recentSubjects'
+    'home:recentSubjects',
+    DASHBOARD_CACHE_TTL_MS
   );
   const { data: recentQuestions, loading: loadingQuestions } = useAsync(
     () => getRecentQuestions(5),
     [],
-    'home:recentQuestions'
+    'home:recentQuestions',
+    DASHBOARD_CACHE_TTL_MS
   );
+
+  const handleClearVisits = () => {
+    clearRecentVisits();
+    setRecentVisits([]);
+  };
 
   if (loadingStats && loadingSubjects) {
     return (
@@ -70,6 +104,57 @@ export const HomePage: React.FC = () => {
           color="secondary"
         />
       </div>
+
+      {/* Recently Visited (from sessionStorage) */}
+      {recentVisits.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <History className="h-5 w-5 text-primary" />
+              <h2 className="text-lg font-bold text-foreground">Recently Visited</h2>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleClearVisits}
+              className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear
+            </Button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {recentVisits.map((item) => (
+              <Link key={item.path} to={item.path} className="block group">
+                <Card className="h-full hover:shadow-md hover:border-primary/50 transition-all duration-200">
+                  <CardContent className="p-4 pt-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full border shrink-0 ${
+                            VISIT_BADGE_STYLES[item.type]
+                          }`}
+                        >
+                          {item.type}
+                        </span>
+                        {item.subtitle && (
+                          <span className="text-[11px] text-muted-foreground truncate">
+                            {item.subtitle}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate">
+                        {item.title}
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Recent Subjects */}
       <div className="space-y-4">
