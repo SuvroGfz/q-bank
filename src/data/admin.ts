@@ -1,4 +1,25 @@
 import { supabase } from '../lib/supabase';
+import { clearCache } from '../hooks/useAsync';
+
+async function invalidateAllCaches() {
+  clearCache();
+  if (typeof window === 'undefined' || ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    return;
+  }
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return;
+    await fetch('/api/content?action=invalidate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      },
+    });
+  } catch {
+    // Non-blocking
+  }
+}
 
 // ---- Subjects ----
 
@@ -15,6 +36,7 @@ export async function createSubject(data: {
     .select()
     .single();
   if (error) throw error;
+  void invalidateAllCaches();
   return result;
 }
 
@@ -32,12 +54,14 @@ export async function updateSubject(id: string, data: Partial<{
     .select()
     .single();
   if (error) throw error;
+  void invalidateAllCaches();
   return result;
 }
 
 export async function deleteSubject(id: string) {
   const { error } = await supabase.from('subjects').delete().eq('id', id);
   if (error) throw error;
+  void invalidateAllCaches();
 }
 
 // ---- Chapters ----
@@ -55,6 +79,7 @@ export async function createChapter(data: {
     .select()
     .single();
   if (error) throw error;
+  void invalidateAllCaches();
   return result;
 }
 
@@ -71,12 +96,14 @@ export async function updateChapter(id: string, data: Partial<{
     .select()
     .single();
   if (error) throw error;
+  void invalidateAllCaches();
   return result;
 }
 
 export async function deleteChapter(id: string) {
   const { error } = await supabase.from('chapters').delete().eq('id', id);
   if (error) throw error;
+  void invalidateAllCaches();
 }
 
 // ---- Subchapters ----
@@ -94,6 +121,7 @@ export async function createSubchapter(data: {
     .select()
     .single();
   if (error) throw error;
+  void invalidateAllCaches();
   return result;
 }
 
@@ -110,12 +138,14 @@ export async function updateSubchapter(id: string, data: Partial<{
     .select()
     .single();
   if (error) throw error;
+  void invalidateAllCaches();
   return result;
 }
 
 export async function deleteSubchapter(id: string) {
   const { error } = await supabase.from('subchapters').delete().eq('id', id);
   if (error) throw error;
+  void invalidateAllCaches();
 }
 
 // ---- Theory ----
@@ -162,12 +192,14 @@ export async function createFormula(data: {
     .select()
     .single();
   if (error) throw error;
+  void invalidateAllCaches();
   return result;
 }
 
 export async function deleteFormula(id: string) {
   const { error } = await supabase.from('formulas').delete().eq('id', id);
   if (error) throw error;
+  void invalidateAllCaches();
 }
 
 // ---- Questions ----
@@ -187,6 +219,7 @@ export async function createQuestion(data: {
     .select()
     .single();
   if (error) throw error;
+  void invalidateAllCaches();
   return result;
 }
 
@@ -205,10 +238,12 @@ export async function updateQuestion(id: string, data: Partial<{
     .select()
     .single();
   if (error) throw error;
+  void invalidateAllCaches();
   return result;
 }
 
 export async function deleteQuestion(id: string) {
   const { error } = await supabase.from('questions').delete().eq('id', id);
   if (error) throw error;
+  void invalidateAllCaches();
 }

@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, Sun, Moon, BookOpen, LogOut, Shield } from 'lucide-react';
+import { Menu, Sun, Moon, LogOut, Shield } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { QBankLogo } from '../common/QBankLogo';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 
@@ -33,8 +34,8 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileSidebar }) => {
           </Button>
 
           <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0D9488] to-[#F59E0B] shadow-md group-hover:scale-105 transition-transform">
-              <BookOpen className="h-5 w-5 text-white" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#0D9488] via-[#379672] to-[#D09C1F] shadow-md group-hover:scale-105 transition-transform">
+              <QBankLogo size={22} variant="onGradient" />
             </div>
             <div className="flex flex-col">
               <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-[#0D9488] to-[#F59E0B] bg-clip-text text-transparent">

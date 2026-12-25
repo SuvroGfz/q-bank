@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
-import { BookOpen } from 'lucide-react';
+import { QBankLogo } from '../components/common/QBankLogo';
 import { useAuth } from '../contexts/AuthContext';
 
 const GOOGLE_CLIENT_ID = '657973841313-ae68i5ev1msl7kh9dlhg3r9mu37cav5p.apps.googleusercontent.com';
@@ -14,8 +14,8 @@ const LoginContent: React.FC = () => {
       <div className="w-full max-w-sm space-y-8 text-center">
         {/* Logo */}
         <div className="space-y-3">
-          <div className="flex h-16 w-16 mx-auto items-center justify-center rounded-2xl bg-gradient-to-br from-[#0D9488] to-[#F59E0B] shadow-lg">
-            <BookOpen size={28} className="text-white" />
+          <div className="flex h-16 w-16 mx-auto items-center justify-center rounded-2xl bg-gradient-to-tr from-[#0D9488] via-[#379672] to-[#D09C1F] shadow-lg">
+            <QBankLogo size={38} variant="onGradient" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-[#0D9488] to-[#F59E0B] bg-clip-text text-transparent">
             QBank
