@@ -152,20 +152,20 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
               style={[
                 styles.toggleBtn,
                 {
-                  backgroundColor: showAnswer ? '#059669' : 'transparent',
-                  borderColor: showAnswer ? '#059669' : colors.border,
+                  backgroundColor: showAnswer ? colors.success : 'transparent',
+                  borderColor: showAnswer ? colors.success : colors.border,
                 },
               ]}
             >
               {showAnswer ? (
                 <EyeOff size={15} color="#FFFFFF" />
               ) : (
-                <Eye size={15} color={isDark ? '#34D399' : '#059669'} />
+                <Eye size={15} color={colors.successText} />
               )}
               <Text
                 style={[
                   styles.toggleText,
-                  { color: showAnswer ? '#FFFFFF' : isDark ? '#34D399' : '#059669' },
+                  { color: showAnswer ? '#FFFFFF' : colors.successText },
                 ]}
               >
                 {showAnswer ? 'Hide Answer' : 'Show Answer'}
@@ -180,19 +180,19 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
               style={[
                 styles.toggleBtn,
                 {
-                  backgroundColor: showSolution ? '#D97706' : 'transparent',
-                  borderColor: showSolution ? '#D97706' : colors.border,
+                  backgroundColor: showSolution ? colors.warning : 'transparent',
+                  borderColor: showSolution ? colors.warning : colors.border,
                 },
               ]}
             >
               <Lightbulb
                 size={15}
-                color={showSolution ? '#FFFFFF' : isDark ? '#FBBF24' : '#D97706'}
+                color={showSolution ? '#0F172A' : colors.warningText}
               />
               <Text
                 style={[
                   styles.toggleText,
-                  { color: showSolution ? '#FFFFFF' : isDark ? '#FBBF24' : '#D97706' },
+                  { color: showSolution ? '#0F172A' : colors.warningText },
                 ]}
               >
                 {showSolution ? 'Hide Solution' : 'Show Solution'}
@@ -208,12 +208,12 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
           style={[
             styles.panel,
             {
-              backgroundColor: isDark ? 'rgba(16, 185, 129, 0.10)' : 'rgba(16, 185, 129, 0.08)',
-              borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : 'rgba(16, 185, 129, 0.25)',
+              backgroundColor: colors.successTint,
+              borderColor: isDark ? 'rgba(52, 211, 153, 0.35)' : 'rgba(16, 185, 129, 0.25)',
             },
           ]}
         >
-          <Text style={[styles.panelLabel, { color: isDark ? '#34D399' : '#059669' }]}>
+          <Text style={[styles.panelLabel, { color: colors.successText }]}>
             Answer
           </Text>
           <MathText>{question.answer_text}</MathText>
@@ -226,12 +226,12 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
           style={[
             styles.panel,
             {
-              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.10)' : 'rgba(245, 158, 11, 0.08)',
-              borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : 'rgba(245, 158, 11, 0.25)',
+              backgroundColor: colors.warningTint,
+              borderColor: isDark ? 'rgba(251, 191, 36, 0.35)' : 'rgba(245, 158, 11, 0.25)',
             },
           ]}
         >
-          <Text style={[styles.panelLabel, { color: isDark ? '#FBBF24' : '#D97706' }]}>
+          <Text style={[styles.panelLabel, { color: colors.warningText }]}>
             Step-by-Step Solution
           </Text>
           <MathText>{question.solution_text}</MathText>

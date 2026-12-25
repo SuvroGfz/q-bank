@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Layers, ChevronRight } from 'lucide-react-native';
+import { getSubjectColor } from '@qbank/shared';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { useAsync } from '../../src/hooks/useAsync';
 import { qbankApi } from '../../src/lib/supabase';
@@ -17,7 +18,7 @@ import { LoadingView } from '../../src/components/ui/LoadingView';
 import { EmptyState } from '../../src/components/ui/EmptyState';
 
 export default function SubjectsScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const router = useRouter();
 
   const {
@@ -45,54 +46,57 @@ export default function SubjectsScreen() {
 
       {(subjects || []).length > 0 ? (
         <View style={styles.list}>
-          {(subjects || []).map((subject) => (
-            <TouchableOpacity
-              key={subject.id}
-              activeOpacity={0.8}
-              onPress={() => router.push(`/subjects/${subject.slug}` as never)}
-            >
-              <Card style={styles.card}>
-                <View style={styles.row}>
-                  <View
-                    style={[
-                      styles.iconBox,
-                      { backgroundColor: 'rgba(13, 148, 136, 0.12)' },
-                    ]}
-                  >
-                    <Text style={styles.emoji}>{subject.icon || '📚'}</Text>
-                  </View>
-                  <View style={styles.info}>
-                    <Text style={[styles.name, { color: colors.foreground }]}>
-                      {subject.name}
-                    </Text>
-                    {subject.description ? (
-                      <Text
-                        style={[styles.desc, { color: colors.mutedForeground }]}
-                        numberOfLines={2}
-                      >
-                        {subject.description}
+          {(subjects || []).map((subject) => {
+            const subjectTint = getSubjectColor(subject.slug, isDark);
+            return (
+              <TouchableOpacity
+                key={subject.id}
+                activeOpacity={0.8}
+                onPress={() => router.push(`/subjects/${subject.slug}` as never)}
+              >
+                <Card style={styles.card}>
+                  <View style={styles.row}>
+                    <View
+                      style={[
+                        styles.iconBox,
+                        { backgroundColor: `${subjectTint}1F` },
+                      ]}
+                    >
+                      <Text style={styles.emoji}>{subject.icon || '📚'}</Text>
+                    </View>
+                    <View style={styles.info}>
+                      <Text style={[styles.name, { color: colors.foreground }]}>
+                        {subject.name}
                       </Text>
-                    ) : null}
-                    <View style={styles.badgeRow}>
-                      <View
-                        style={[
-                          styles.countPill,
-                          { backgroundColor: colors.muted, borderColor: colors.border },
-                        ]}
-                      >
-                        <Layers size={12} color={colors.primary} />
-                        <Text style={[styles.countText, { color: colors.foreground }]}>
-                          {subject.chapterCount}{' '}
-                          {subject.chapterCount === 1 ? 'Chapter' : 'Chapters'}
+                      {subject.description ? (
+                        <Text
+                          style={[styles.desc, { color: colors.mutedForeground }]}
+                          numberOfLines={2}
+                        >
+                          {subject.description}
                         </Text>
+                      ) : null}
+                      <View style={styles.badgeRow}>
+                        <View
+                          style={[
+                            styles.countPill,
+                            { backgroundColor: `${subjectTint}18`, borderColor: `${subjectTint}40` },
+                          ]}
+                        >
+                          <Layers size={12} color={subjectTint} />
+                          <Text style={[styles.countText, { color: subjectTint }]}>
+                            {subject.chapterCount}{' '}
+                            {subject.chapterCount === 1 ? 'Chapter' : 'Chapters'}
+                          </Text>
+                        </View>
                       </View>
                     </View>
+                    <ChevronRight size={20} color={colors.mutedForeground} />
                   </View>
-                  <ChevronRight size={20} color={colors.mutedForeground} />
-                </View>
-              </Card>
-            </TouchableOpacity>
-          ))}
+                </Card>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       ) : (
         <EmptyState

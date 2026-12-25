@@ -1,6 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/>
-  <path d="M9 10h6"/>
-  <path d="M9 14h4"/>
-  <circle cx="12" cy="7" r="1" fill="#F59E0B" stroke="#F59E0B"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="qb-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0D9488" />
+      <stop offset="30%" stop-color="#0D9488" />
+      <stop offset="60%" stop-color="#379672" />
+      <stop offset="100%" stop-color="#D09C1F" />
+    </linearGradient>
+  </defs>
+  <rect width="24" height="24" rx="5.5" fill="url(#qb-grad)" />
+  <g transform="translate(2.4, 2.4) scale(0.8)">
+    <path
+      fill-rule="evenodd"
+      fill="#FFFFFF"
+      d="M21.724 15.962A10.5 10.5 0 1 0 15.962 21.724A4.15 4.15 0 0 1 21.724 15.962ZM11.35 8.6C10 7.45 8.2 6.95 6 7.05V14.65C8.2 14.55 10 15.05 11.35 16.2ZM12.65 8.6C14 7.45 15.8 6.95 18 7.05V14.65C15.8 14.55 14 15.05 12.65 16.2Z"
+    />
+    <path
+      fill="#F59E0B"
+      d="M16.5 19.4A2.9 2.9 0 1 1 22.3 19.4A2.9 2.9 0 1 1 16.5 19.4Z"
+    />
+  </g>
 </svg>

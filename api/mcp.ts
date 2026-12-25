@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'crypto';
+import { contentCache } from './_lib/lruCache.js';
 
 // ---- Supabase admin client (uses service role key to bypass RLS) ----
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
@@ -1017,6 +1018,10 @@ async function handleMcpRequest(
       }
 
       const result = await executeTool(toolName, toolArgs, permissions);
+      const calledTool = MCP_TOOLS.find((t) => t.name === toolName);
+      if (calledTool?.requiresWrite && !result.isError) {
+        contentCache.clear();
+      }
       return { jsonrpc: '2.0', id, result };
     }
 

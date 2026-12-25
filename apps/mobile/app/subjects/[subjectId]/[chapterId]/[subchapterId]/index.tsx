@@ -18,6 +18,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
+  FileDown,
 } from 'lucide-react-native';
 import type { Difficulty } from '@qbank/shared';
 import { useTheme } from '../../../../../src/contexts/ThemeContext';
@@ -27,6 +28,7 @@ import { Card } from '../../../../../src/components/ui/Card';
 import { LoadingView } from '../../../../../src/components/ui/LoadingView';
 import { EmptyState } from '../../../../../src/components/ui/EmptyState';
 import { MathText } from '../../../../../src/components/common/MathText';
+import { ExportPdfModal } from '../../../../../src/components/common/ExportPdfModal';
 import { ArtboardThumbnail } from '../../../../../src/components/artboard/ArtboardThumbnail';
 import { ArtboardModal } from '../../../../../src/components/artboard/ArtboardModal';
 import { QuestionItem } from '../../../../../src/components/question/QuestionItem';
@@ -53,6 +55,7 @@ export default function SubchapterScreen() {
   const [theoryExpanded, setTheoryExpanded] = useState(true);
   const [formulasExpanded, setFormulasExpanded] = useState(true);
   const [theoryArtboardOpen, setTheoryArtboardOpen] = useState(false);
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
 
   const { data, loading, refreshing, refetch } = useAsync(
     () =>
@@ -137,16 +140,34 @@ export default function SubchapterScreen() {
     >
       {/* Header Card */}
       <Card>
-        <Text style={[styles.breadcrumb, { color: colors.primary }]}>
-          {subjectName} • {chapterName}
-        </Text>
-        <Text style={[styles.title, { color: colors.foreground }]}>{subchapter.name}</Text>
+        <View style={styles.headerTopRow}>
+          <View style={styles.headerTextWrap}>
+            <Text style={[styles.breadcrumb, { color: colors.action }]}>
+              {subjectName} • {chapterName}
+            </Text>
+            <Text style={[styles.title, { color: colors.foreground }]}>{subchapter.name}</Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => setPdfModalOpen(true)}
+            activeOpacity={0.85}
+            style={[styles.pdfBtn, { backgroundColor: colors.action }]}
+          >
+            <FileDown size={15} color={colors.actionForeground} />
+            <Text style={[styles.pdfBtnText, { color: colors.actionForeground }]}>PDF</Text>
+          </TouchableOpacity>
+        </View>
         {subchapter.description ? (
           <Text style={[styles.desc, { color: colors.mutedForeground }]}>
             {subchapter.description}
           </Text>
         ) : null}
       </Card>
+
+      <ExportPdfModal
+        visible={pdfModalOpen}
+        onClose={() => setPdfModalOpen(false)}
+        detail={data}
+      />
 
       {/* Theory Section */}
       {theory ? (
@@ -350,6 +371,17 @@ export default function SubchapterScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: 16, gap: 18, paddingBottom: 40 },
+  headerTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  headerTextWrap: { flex: 1 },
+  pdfBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 9,
+  },
+  pdfBtnText: { fontSize: 12, fontWeight: '700' },
   breadcrumb: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   title: { fontSize: 20, fontWeight: '800', marginTop: 4 },
   desc: { fontSize: 13, lineHeight: 19, marginTop: 4 },

@@ -1,4 +1,5 @@
 export type Difficulty = 'easy' | 'medium' | 'hard';
+export type AccountStatus = 'active' | 'disabled';
 
 // ---- Database row types (match Supabase tables) ----
 

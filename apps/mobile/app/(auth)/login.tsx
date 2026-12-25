@@ -11,10 +11,10 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import { BookOpen } from 'lucide-react-native';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { Card } from '../../src/components/ui/Card';
+import { QBankLogo } from '../../src/components/common/QBankLogo';
 
 export default function LoginScreen() {
   const { signInWithGoogle, signInWithEmail } = useAuth();
@@ -66,9 +66,11 @@ export default function LoginScreen() {
           {/* Brand Header */}
           <View style={styles.brandBlock}>
             <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
-              <BookOpen size={32} color="#FFFFFF" />
+              <QBankLogo size={40} variant="onGradient" />
             </View>
-            <Text style={[styles.brandTitle, { color: colors.primary }]}>QBank</Text>
+            <Text style={[styles.brandTitle, { color: colors.primary, fontFamily: 'Poppins_700Bold' }]}>
+              QBank
+            </Text>
             <Text style={[styles.brandSubtitle, { color: colors.mutedForeground }]}>
               Academic Question Bank & Step-by-Step Solutions
             </Text>

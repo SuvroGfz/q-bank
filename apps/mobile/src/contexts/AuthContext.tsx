@@ -3,7 +3,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { isAdminEmail } from '@qbank/shared';
+import { isAdminEmail, type AccountStatus } from '@qbank/shared';
 import { supabase } from '../lib/supabase';
 
 function getOAuthRedirectUri(): string {
@@ -25,6 +25,8 @@ interface AuthContextType {
   session: Session | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isDisabled: boolean;
+  userStatus: AccountStatus;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -36,6 +38,8 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   isAuthenticated: false,
   isAdmin: false,
+  isDisabled: false,
+  userStatus: 'active',
   loading: true,
   signInWithGoogle: async () => {},
   signInWithEmail: async () => {},
@@ -72,21 +76,64 @@ function extractAuthParams(url: string): Record<string, string> {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [dbRole, setDbRole] = useState<string | null>(null);
+  const [userStatus, setUserStatus] = useState<AccountStatus>('active');
   const [loading, setLoading] = useState(true);
+
+  const syncUserProfile = async (currentUser: User, isNewSignIn = false) => {
+    try {
+      const meta = currentUser.user_metadata || {};
+      const payload: Record<string, unknown> = {
+        id: currentUser.id,
+        email: currentUser.email ?? null,
+        full_name: meta.full_name || meta.name || null,
+        avatar_url: meta.avatar_url || meta.picture || null,
+      };
+      if (isNewSignIn || currentUser.last_sign_in_at) {
+        payload.last_sign_in_at = isNewSignIn
+          ? new Date().toISOString()
+          : currentUser.last_sign_in_at;
+      }
+
+      const { data } = await supabase
+        .from('profiles')
+        .upsert(payload, { onConflict: 'id' })
+        .select('role, status')
+        .single();
+
+      if (data?.role) {
+        setDbRole(data.role);
+      }
+      if (data?.status === 'disabled' || data?.status === 'active') {
+        setUserStatus(data.status);
+      }
+    } catch {
+      // Non-blocking: ignore if profiles table or status column is not created yet
+    }
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+      if (session?.user) {
+        syncUserProfile(session.user, false);
+      }
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       setLoading(false);
+      if (nextSession?.user) {
+        syncUserProfile(nextSession.user, event === 'SIGNED_IN');
+      } else {
+        setDbRole(null);
+        setUserStatus('active');
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -187,7 +234,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const isAuthenticated = !!session;
-  const isAdmin = isAdminEmail(user?.email);
+  const isAdmin = dbRole === 'admin' || isAdminEmail(user?.email);
+  const isDisabled = !isAdmin && userStatus === 'disabled';
 
   return (
     <AuthContext.Provider
@@ -196,6 +244,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         session,
         isAuthenticated,
         isAdmin,
+        isDisabled,
+        userStatus,
         loading,
         signInWithGoogle,
         signInWithEmail,
