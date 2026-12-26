@@ -1,0 +1,207 @@
+import React from 'react';
+import {
+  View,
+  Text,
+  Image,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Linking,
+  Switch,
+} from 'react-native';
+import { Shield, Sun, Moon, LogOut, ExternalLink, Laptop } from 'lucide-react-native';
+import { useAuth } from '../../src/contexts/AuthContext';
+import { useTheme } from '../../src/contexts/ThemeContext';
+import { Card } from '../../src/components/ui/Card';
+
+export default function ProfileScreen() {
+  const { user, isAdmin, signOut } = useAuth();
+  const { isDark, colors, toggleTheme } = useTheme();
+
+  const displayName = user?.user_metadata?.full_name || user?.email || 'Student';
+  const avatarUrl = user?.user_metadata?.avatar_url;
+  const initials = displayName[0]?.toUpperCase() || 'Q';
+  const webUrl = process.env.EXPO_PUBLIC_WEB_URL || 'https://qbank.vercel.app';
+
+  return (
+    <ScrollView
+      style={[styles.screen, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.content}
+    >
+      {/* User Card */}
+      <Card style={styles.userCard}>
+        <View style={styles.userRow}>
+          {avatarUrl ? (
+            <Image source={{ uri: avatarUrl }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatarFallback, { backgroundColor: 'rgba(13, 148, 136, 0.14)' }]}>
+              <Text style={[styles.avatarInitial, { color: colors.primary }]}>{initials}</Text>
+            </View>
+          )}
+          <View style={styles.userInfo}>
+            <View style={styles.nameRow}>
+              <Text style={[styles.userName, { color: colors.foreground }]} numberOfLines={1}>
+                {displayName}
+              </Text>
+              {isAdmin ? (
+                <View style={styles.adminBadge}>
+                  <Shield size={12} color="#D97706" />
+                  <Text style={styles.adminBadgeText}>Admin</Text>
+                </View>
+              ) : null}
+            </View>
+            {user?.email ? (
+              <Text style={[styles.userEmail, { color: colors.mutedForeground }]} numberOfLines={1}>
+                {user.email}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      </Card>
+
+      {/* Admin Notice (when signed in as Admin) */}
+      {isAdmin ? (
+        <Card
+          style={[
+            styles.adminNoticeCard,
+            {
+              borderColor: 'rgba(245, 158, 11, 0.45)',
+              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.10)' : 'rgba(245, 158, 11, 0.08)',
+            },
+          ]}
+        >
+          <View style={styles.noticeHeader}>
+            <Laptop size={18} color={isDark ? '#FBBF24' : '#D97706'} />
+            <Text style={[styles.noticeTitle, { color: isDark ? '#FBBF24' : '#B45309' }]}>
+              Admin Panel on Web Only
+            </Text>
+          </View>
+          <Text style={[styles.noticeBody, { color: colors.foreground }]}>
+            You are signed in as an Admin. The Admin Panel is not available in the mobile app. To
+            create or edit subjects, chapters, theory, or questions, please access the QBank
+            website from a browser or laptop.
+          </Text>
+          <TouchableOpacity
+            onPress={() => Linking.openURL(`${webUrl}/admin`)}
+            activeOpacity={0.8}
+            style={[styles.webBtn, { borderColor: isDark ? '#FBBF24' : '#D97706' }]}
+          >
+            <ExternalLink size={14} color={isDark ? '#FBBF24' : '#B45309'} />
+            <Text style={[styles.webBtnText, { color: isDark ? '#FBBF24' : '#B45309' }]}>
+              Open Web Admin in Browser
+            </Text>
+          </TouchableOpacity>
+        </Card>
+      ) : null}
+
+      {/* Appearance */}
+      <Card>
+        <View style={styles.settingRow}>
+          <View style={styles.settingLeft}>
+            {isDark ? (
+              <Moon size={20} color="#FBBF24" />
+            ) : (
+              <Sun size={20} color="#F59E0B" />
+            )}
+            <View>
+              <Text style={[styles.settingTitle, { color: colors.foreground }]}>Dark Mode</Text>
+              <Text style={[styles.settingSub, { color: colors.mutedForeground }]}>
+                {isDark ? 'Using dark theme' : 'Using light theme'}
+              </Text>
+            </View>
+          </View>
+          <Switch
+            value={isDark}
+            onValueChange={toggleTheme}
+            trackColor={{ false: colors.muted, true: colors.primary }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      </Card>
+
+      {/* Sign Out */}
+      <TouchableOpacity
+        onPress={signOut}
+        activeOpacity={0.85}
+        style={[
+          styles.signOutBtn,
+          { borderColor: colors.border, backgroundColor: colors.card },
+        ]}
+      >
+        <LogOut size={18} color={colors.destructive} />
+        <Text style={[styles.signOutText, { color: colors.destructive }]}>Sign Out</Text>
+      </TouchableOpacity>
+
+      <Text style={[styles.footer, { color: colors.mutedForeground }]}>
+        QBank Mobile • HSC Question Bank & Solutions 🇧🇩
+      </Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: 16, gap: 14 },
+  userCard: { padding: 16 },
+  userRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: { width: 52, height: 52, borderRadius: 26 },
+  avatarFallback: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: { fontSize: 20, fontWeight: '700' },
+  userInfo: { flex: 1, gap: 3 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  userName: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
+  userEmail: { fontSize: 13 },
+  adminBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.35)',
+  },
+  adminBadgeText: { fontSize: 11, fontWeight: '700', color: '#D97706' },
+  adminNoticeCard: { gap: 10 },
+  noticeHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  noticeTitle: { fontSize: 15, fontWeight: '700' },
+  noticeBody: { fontSize: 13, lineHeight: 19 },
+  webBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginTop: 2,
+  },
+  webBtnText: { fontSize: 13, fontWeight: '600' },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  settingLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  settingTitle: { fontSize: 15, fontWeight: '600' },
+  settingSub: { fontSize: 12, marginTop: 1 },
+  signOutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  signOutText: { fontSize: 15, fontWeight: '600' },
+  footer: { fontSize: 12, textAlign: 'center', marginTop: 8 },
+});
