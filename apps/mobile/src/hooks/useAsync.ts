@@ -71,3 +71,7 @@ export function useAsync<T>(
 
   return { data, loading, refreshing, error, refetch };
 }
+
+export function clearMobileCache(): void {
+  cache.clear();
+}

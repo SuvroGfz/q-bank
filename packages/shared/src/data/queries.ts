@@ -51,6 +51,7 @@ export function createQBankQueries(supabase: SupabaseClient) {
         description: subject.description || '',
         icon: subject.icon || '📚',
         chapterCount: chapterCount || 0,
+        access_mode: subject.access_mode || 'restricted',
       });
     }
 
@@ -310,6 +311,8 @@ export function createQBankQueries(supabase: SupabaseClient) {
           subjectSlug = s?.slug || '';
         }
       }
+
+      if (!subjectSlug) continue;
 
       enriched.push({
         ...q,

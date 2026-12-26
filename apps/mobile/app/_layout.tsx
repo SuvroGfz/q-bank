@@ -122,6 +122,9 @@ function RootNavigator() {
           options={{ title: 'Question' }}
         />
         <Stack.Screen name="q/[shortId]" options={{ title: 'Loading Question...' }} />
+        <Stack.Screen name="admin/index" options={{ title: 'Admin Console' }} />
+        <Stack.Screen name="admin/users" options={{ title: 'Manage Users' }} />
+        <Stack.Screen name="admin/access" options={{ title: 'Subject Access' }} />
       </Stack>
     </>
   );

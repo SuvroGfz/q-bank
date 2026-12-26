@@ -32,6 +32,11 @@ async function fetchFromBackendCache<T>(
       headers: { Authorization: `Bearer ${session.access_token}` },
     });
 
+    if (res.status === 403) {
+      // Do not fall back when access is explicitly denied by the server
+      return fallbackValueFor(action) as T;
+    }
+
     const contentType = res.headers.get('content-type') || '';
     if (!res.ok || !contentType.includes('application/json')) {
       if (res.status === 404 || !contentType.includes('application/json')) {
@@ -44,6 +49,23 @@ async function fetchFromBackendCache<T>(
   } catch {
     return fallback();
   }
+}
+
+function fallbackValueFor(action: string): unknown {
+  if (action === 'stats') {
+    return { totalSubjects: 0, totalChapters: 0, totalQuestions: 0 };
+  }
+  if (
+    action === 'chapters' ||
+    action === 'subchapters' ||
+    action === 'subjects' ||
+    action === 'subject-metas' ||
+    action === 'recent-subjects' ||
+    action === 'recent-questions'
+  ) {
+    return [];
+  }
+  return null;
 }
 
 export const getAllSubjects = () =>

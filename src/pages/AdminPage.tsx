@@ -14,7 +14,10 @@ import {
   BookOpen,
   BarChart3,
   Users,
+  Lock,
+  Globe,
 } from 'lucide-react';
+import type { SubjectWithAccessMeta } from '@qbank/shared';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -28,6 +31,8 @@ import {
   createFormula, deleteFormula,
   upsertTheory,
 } from '../data/admin';
+import { listSubjectsWithAccess } from '../data/access';
+import { SubjectAccessDrawer } from '../components/admin/SubjectAccessDrawer';
 import { AdminSettingsTab } from './AdminSettingsTab';
 import { AdminInsightsTab } from './AdminInsightsTab';
 import { AdminUsersTab } from './AdminUsersTab';
@@ -82,12 +87,13 @@ export const AdminPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'insights' | 'users' | 'content' | 'settings'>('insights');
 
-  const [subjects, setSubjects] = useState<any[]>([]);
+  const [subjects, setSubjects] = useState<SubjectWithAccessMeta[]>([]);
   const [chapters, setChapters] = useState<any[]>([]);
   const [subchapters, setSubchapters] = useState<any[]>([]);
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
   const [expandedChapter, setExpandedChapter] = useState<string | null>(null);
   const [expandedSubchapter, setExpandedSubchapter] = useState<string | null>(null);
+  const [accessSubject, setAccessSubject] = useState<SubjectWithAccessMeta | null>(null);
 
   // Forms
   const [showForm, setShowForm] = useState<string | null>(null);
@@ -99,15 +105,42 @@ export const AdminPage: React.FC = () => {
 
   if (!isAdmin) return <Navigate to="/" replace />;
 
-  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  const showToast = React.useCallback((message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
-  };
+  }, []);
+
+  const handleCloseAccessDrawer = React.useCallback(() => {
+    setAccessSubject(null);
+  }, []);
 
   const loadSubjects = async () => {
-    const { data } = await supabase.from('subjects').select('*').order('order');
-    setSubjects(data || []);
+    try {
+      const list = await listSubjectsWithAccess();
+      setSubjects(list);
+    } catch {
+      const { data } = await supabase.from('subjects').select('*').order('order');
+      setSubjects(
+        ((data || []) as any[]).map((s) => ({
+          ...s,
+          access_mode: s.access_mode || 'restricted',
+          accessCount: 0,
+        }))
+      );
+    }
   };
+
+  const handleAccessUpdated = React.useCallback(
+    (subjectId: string, patch: Partial<Pick<SubjectWithAccessMeta, 'access_mode' | 'accessCount'>>) => {
+      setSubjects((prev) =>
+        prev.map((s) => (s.id === subjectId ? { ...s, ...patch } : s))
+      );
+      setAccessSubject((prev) =>
+        prev && prev.id === subjectId ? { ...prev, ...patch } : prev
+      );
+    },
+    []
+  );
 
   const loadChapters = async (subjectId: string) => {
     const { data } = await supabase.from('chapters').select('*').eq('subject_id', subjectId).order('order');
@@ -324,24 +357,50 @@ export const AdminPage: React.FC = () => {
           {subjects.map((s) => (
             <Card key={s.id}>
               <CardContent className="p-4 pt-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <button
                     onClick={() => {
                       const next = expandedSubject === s.id ? null : s.id;
                       setExpandedSubject(next);
                       if (next) loadChapters(next);
                     }}
-                    className="flex items-center gap-2 text-left cursor-pointer"
+                    className="flex items-center gap-2 text-left cursor-pointer min-w-0"
                   >
-                    {expandedSubject === s.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    {expandedSubject === s.id ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
                     <span className="text-lg select-none">{s.icon}</span>
-                    <span className="font-semibold text-foreground">{s.name}</span>
-                    <span className="text-xs text-muted-foreground">/{s.slug}</span>
+                    <span className="font-semibold text-foreground truncate">{s.name}</span>
+                    <span className="text-xs text-muted-foreground hidden sm:inline">/{s.slug}</span>
                   </button>
-                  <Button size="sm" variant="ghost" onClick={() => handleDelete('subjects', s.id, s.name)}
-                    className="text-red-500 hover:text-red-600 hover:bg-red-500/10">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                        s.access_mode === 'public'
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25'
+                      }`}
+                    >
+                      {s.access_mode === 'public' ? (
+                        <Globe className="h-3 w-3" />
+                      ) : (
+                        <Lock className="h-3 w-3" />
+                      )}
+                      {s.access_mode === 'public' ? 'Public' : `Restricted · ${s.accessCount}`}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAccessSubject(s)}
+                      className="gap-1.5 text-xs h-8"
+                      title="Manage student access for this subject"
+                    >
+                      <Users className="h-3.5 w-3.5 text-primary" />
+                      Access
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => handleDelete('subjects', s.id, s.name)}
+                      className="text-rose-500 hover:text-rose-600 hover:bg-rose-500/10">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
 
                 {/* Chapters under this subject */}
@@ -541,6 +600,13 @@ export const AdminPage: React.FC = () => {
           </Card>
         </div>
       )}
+
+      <SubjectAccessDrawer
+        subject={accessSubject}
+        onClose={handleCloseAccessDrawer}
+        onUpdated={handleAccessUpdated}
+        onToast={showToast}
+      />
 
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
     </PageShell>

@@ -503,6 +503,57 @@ const MCP_TOOLS: McpTool[] = [
     },
     requiresWrite: true,
   },
+  // ---- Subject Access Control tools ----
+  {
+    name: 'list_subject_access',
+    description: 'List access mode (public/restricted) and granted student emails for a subject',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subject_id: { type: 'string', description: 'Subject UUID' },
+      },
+      required: ['subject_id'],
+    },
+  },
+  {
+    name: 'set_subject_access_mode',
+    description: 'Set a subject access mode to "public" (all active users) or "restricted" (only explicitly granted students + admins)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subject_id: { type: 'string', description: 'Subject UUID' },
+        access_mode: { type: 'string', enum: ['public', 'restricted'] },
+      },
+      required: ['subject_id', 'access_mode'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'grant_subject_access',
+    description: 'Grant one or more student emails access to a restricted subject',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subject_id: { type: 'string', description: 'Subject UUID' },
+        emails: { type: 'array', items: { type: 'string' }, description: 'Student email addresses' },
+      },
+      required: ['subject_id', 'emails'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'revoke_subject_access',
+    description: 'Revoke a student email\'s access to a subject',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subject_id: { type: 'string', description: 'Subject UUID' },
+        email: { type: 'string', description: 'Student email address' },
+      },
+      required: ['subject_id', 'email'],
+    },
+    requiresWrite: true,
+  },
 ];
 
 // ---- Tool execution ----
@@ -936,6 +987,73 @@ async function executeTool(
           .single();
         if (error) throw error;
         return { content: [{ type: 'text', text: `Theory artboard removed for subchapter ${data.subchapter_id}.` }] };
+      }
+
+      // ---- Subject Access Control tools ----
+      case 'list_subject_access': {
+        const [{ data: subject, error: sErr }, { data: grants, error: gErr }] = await Promise.all([
+          supabase.from('subjects').select('id, slug, name, access_mode').eq('id', args.subject_id as string).single(),
+          supabase.from('subject_access').select('id, user_id, user_email, created_at').eq('subject_id', args.subject_id as string).order('created_at', { ascending: false }),
+        ]);
+        if (sErr) throw sErr;
+        if (gErr) throw gErr;
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify({ subject, grants: grants || [] }, null, 2),
+          }],
+        };
+      }
+
+      case 'set_subject_access_mode': {
+        const mode = args.access_mode === 'public' ? 'public' : 'restricted';
+        const { data, error } = await supabase
+          .from('subjects')
+          .update({ access_mode: mode })
+          .eq('id', args.subject_id as string)
+          .select('id, slug, name, access_mode')
+          .single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Subject access mode updated:\n${JSON.stringify(data, null, 2)}` }] };
+      }
+
+      case 'grant_subject_access': {
+        const emails = Array.from(
+          new Set(
+            ((args.emails as string[]) || [])
+              .map((e) => e.trim().toLowerCase())
+              .filter(Boolean)
+          )
+        );
+        if (emails.length === 0) {
+          return { content: [{ type: 'text', text: 'No valid emails provided.' }], isError: true };
+        }
+        const payload = emails.map((user_email) => ({
+          subject_id: args.subject_id as string,
+          user_email,
+        }));
+        const { data, error } = await supabase
+          .from('subject_access')
+          .upsert(payload, { onConflict: 'subject_id,user_email' })
+          .select();
+        if (error) throw error;
+        return {
+          content: [{
+            type: 'text',
+            text: `Granted access to ${data?.length || 0} email(s):\n${JSON.stringify(data, null, 2)}`,
+          }],
+        };
+      }
+
+      case 'revoke_subject_access': {
+        const email = String(args.email || '').trim().toLowerCase();
+        const { error } = await supabase
+          .from('subject_access')
+          .delete()
+          .eq('subject_id', args.subject_id as string)
+          .eq('user_email', email);
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Revoked access for ${email}.` }] };
       }
 
       default:

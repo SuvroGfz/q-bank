@@ -9,7 +9,18 @@ import {
   Linking,
   Switch,
 } from 'react-native';
-import { Shield, Sun, Moon, LogOut, ExternalLink, Laptop } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import {
+  Shield,
+  Sun,
+  Moon,
+  LogOut,
+  ExternalLink,
+  Users,
+  Lock,
+  ChevronRight,
+  BarChart3,
+} from 'lucide-react-native';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { Card } from '../../src/components/ui/Card';
@@ -17,11 +28,12 @@ import { Card } from '../../src/components/ui/Card';
 export default function ProfileScreen() {
   const { user, isAdmin, signOut } = useAuth();
   const { isDark, colors, toggleTheme } = useTheme();
+  const router = useRouter();
 
   const displayName = user?.user_metadata?.full_name || user?.email || 'Student';
   const avatarUrl = user?.user_metadata?.avatar_url;
   const initials = displayName[0]?.toUpperCase() || 'Q';
-  const webUrl = process.env.EXPO_PUBLIC_WEB_URL || 'https://qbank.vercel.app';
+  const webUrl = process.env.EXPO_PUBLIC_WEB_URL || 'https://qbank-neon.vercel.app';
 
   return (
     <ScrollView
@@ -59,36 +71,88 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
-      {/* Admin Notice (when signed in as Admin) */}
+      {/* Admin Console (when signed in as Admin) */}
       {isAdmin ? (
         <Card
           style={[
             styles.adminNoticeCard,
             {
-              borderColor: 'rgba(245, 158, 11, 0.45)',
-              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.10)' : 'rgba(245, 158, 11, 0.08)',
+              borderColor: 'rgba(13, 148, 136, 0.35)',
+              backgroundColor: colors.card,
             },
           ]}
         >
           <View style={styles.noticeHeader}>
-            <Laptop size={18} color={isDark ? '#FBBF24' : '#D97706'} />
-            <Text style={[styles.noticeTitle, { color: isDark ? '#FBBF24' : '#B45309' }]}>
-              Admin Panel on Web Only
+            <Shield size={18} color={colors.primary} />
+            <Text style={[styles.noticeTitle, { color: colors.foreground }]}>
+              Admin Console
             </Text>
           </View>
-          <Text style={[styles.noticeBody, { color: colors.foreground }]}>
-            You are signed in as an Admin. The Admin Panel is not available in the mobile app. To
-            create or edit subjects, chapters, theory, or questions, please access the QBank
-            website from a browser or laptop.
+          <Text style={[styles.noticeBody, { color: colors.mutedForeground }]}>
+            Manage users, roles, account status, and per-subject student access right from mobile.
           </Text>
+
+          <View style={{ gap: 8, marginTop: 4 }}>
+            <TouchableOpacity
+              onPress={() => router.push('/admin' as never)}
+              activeOpacity={0.8}
+              style={[
+                styles.adminNavRow,
+                { borderColor: colors.border, backgroundColor: colors.background },
+              ]}
+            >
+              <View style={styles.adminNavLeft}>
+                <BarChart3 size={16} color={colors.primary} />
+                <Text style={[styles.adminNavText, { color: colors.foreground }]}>
+                  Admin Overview
+                </Text>
+              </View>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => router.push('/admin/users' as never)}
+              activeOpacity={0.8}
+              style={[
+                styles.adminNavRow,
+                { borderColor: colors.border, backgroundColor: colors.background },
+              ]}
+            >
+              <View style={styles.adminNavLeft}>
+                <Users size={16} color="#F59E0B" />
+                <Text style={[styles.adminNavText, { color: colors.foreground }]}>
+                  Manage Users &amp; Roles
+                </Text>
+              </View>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => router.push('/admin/access' as never)}
+              activeOpacity={0.8}
+              style={[
+                styles.adminNavRow,
+                { borderColor: colors.border, backgroundColor: colors.background },
+              ]}
+            >
+              <View style={styles.adminNavLeft}>
+                <Lock size={16} color="#10B981" />
+                <Text style={[styles.adminNavText, { color: colors.foreground }]}>
+                  Subject Access Control
+                </Text>
+              </View>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </TouchableOpacity>
+          </View>
+
           <TouchableOpacity
             onPress={() => Linking.openURL(`${webUrl}/admin`)}
             activeOpacity={0.8}
-            style={[styles.webBtn, { borderColor: isDark ? '#FBBF24' : '#D97706' }]}
+            style={[styles.webBtn, { borderColor: colors.border }]}
           >
-            <ExternalLink size={14} color={isDark ? '#FBBF24' : '#B45309'} />
-            <Text style={[styles.webBtnText, { color: isDark ? '#FBBF24' : '#B45309' }]}>
-              Open Web Admin in Browser
+            <ExternalLink size={14} color={colors.mutedForeground} />
+            <Text style={[styles.webBtnText, { color: colors.mutedForeground }]}>
+              Open Full Web Admin (Content &amp; MCP)
             </Text>
           </TouchableOpacity>
         </Card>
@@ -173,6 +237,17 @@ const styles = StyleSheet.create({
   noticeHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   noticeTitle: { fontSize: 15, fontWeight: '700' },
   noticeBody: { fontSize: 13, lineHeight: 19 },
+  adminNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  adminNavLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  adminNavText: { fontSize: 14, fontWeight: '600' },
   webBtn: {
     flexDirection: 'row',
     alignItems: 'center',

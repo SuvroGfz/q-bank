@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
-import { createQBankQueries } from '@qbank/shared';
+import { createQBankQueries, createAccessQueries } from '@qbank/shared';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -21,3 +21,4 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 });
 
 export const qbankApi = createQBankQueries(supabase);
+export const accessApi = createAccessQueries(supabase);

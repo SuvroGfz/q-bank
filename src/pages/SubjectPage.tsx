@@ -51,8 +51,8 @@ export const SubjectPage: React.FC = () => {
         <Breadcrumb items={[{ label: 'Subject Not Found' }]} />
         <EmptyState
           icon={HelpCircle}
-          title="Subject Not Found"
-          description={`We could not locate any subject with the identifier "${subjectId}".`}
+          title="Subject Unavailable"
+          description={`We could not load "${subjectId}". It may not exist or you may not have access to this subject.`}
           actions={[
             {
               label: 'Return to All Subjects',

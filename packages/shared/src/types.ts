@@ -1,5 +1,7 @@
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type AccountStatus = 'active' | 'disabled';
+export type UserRole = 'admin' | 'user';
+export type SubjectAccessMode = 'public' | 'restricted';
 
 // ---- Database row types (match Supabase tables) ----
 
@@ -10,7 +12,33 @@ export interface SubjectRow {
   description: string | null;
   icon: string | null;
   order: number;
+  access_mode?: SubjectAccessMode;
   created_at: string;
+}
+
+export interface SubjectAccessRow {
+  id: string;
+  subject_id: string;
+  user_id: string | null;
+  user_email: string;
+  granted_by: string | null;
+  created_at: string;
+}
+
+export interface AdminProfileRow {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  avatar_url: string | null;
+  role: UserRole;
+  status?: AccountStatus;
+  last_sign_in_at: string | null;
+  created_at: string;
+}
+
+export interface SubjectWithAccessMeta extends SubjectRow {
+  access_mode: SubjectAccessMode;
+  accessCount: number;
 }
 
 export interface ChapterRow {
@@ -89,6 +117,7 @@ export interface SubjectMeta {
   description: string;
   icon: string;
   chapterCount: number;
+  access_mode?: SubjectAccessMode;
 }
 
 export interface ChapterMeta {

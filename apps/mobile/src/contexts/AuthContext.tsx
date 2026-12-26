@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { isAdminEmail, type AccountStatus } from '@qbank/shared';
 import { supabase } from '../lib/supabase';
+import { clearMobileCache } from '../hooks/useAsync';
 
 function getOAuthRedirectUri(): string {
   const isExpoGo =
@@ -229,6 +230,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
+    clearMobileCache();
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
   };

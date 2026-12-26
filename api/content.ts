@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { contentCache } from './_lib/lruCache.js';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
@@ -18,22 +18,51 @@ function getSupabase() {
   return createClient(supabaseUrl, supabaseServiceKey);
 }
 
-async function verifyUser(req: VercelRequest): Promise<{
+interface VerifiedUser {
   ok: boolean;
   isAdmin: boolean;
+  userId: string;
+  email: string;
   status: number;
   error?: string;
-}> {
+}
+
+interface AccessPolicy {
+  subjects: Array<{ id: string; slug: string; access_mode: 'public' | 'restricted' }>;
+  grants: Array<{ subject_id: string; user_id: string | null; user_email: string }>;
+}
+
+interface UserAccessScope {
+  isAdmin: boolean;
+  allowedIds: Set<string>;
+  allowedSlugs: Set<string>;
+}
+
+async function verifyUser(req: VercelRequest): Promise<VerifiedUser> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return { ok: false, isAdmin: false, status: 401, error: 'Missing Authorization Bearer token' };
+    return {
+      ok: false,
+      isAdmin: false,
+      userId: '',
+      email: '',
+      status: 401,
+      error: 'Missing Authorization Bearer token',
+    };
   }
   const token = authHeader.slice(7);
   const supabase = getSupabase();
 
   const { data: { user }, error } = await supabase.auth.getUser(token);
   if (error || !user) {
-    return { ok: false, isAdmin: false, status: 401, error: 'Invalid or expired session' };
+    return {
+      ok: false,
+      isAdmin: false,
+      userId: '',
+      email: '',
+      status: 401,
+      error: 'Invalid or expired session',
+    };
   }
 
   let isAdmin = !!user.email && ADMIN_EMAILS.includes(user.email);
@@ -45,10 +74,23 @@ async function verifyUser(req: VercelRequest): Promise<{
 
   if (profile?.role === 'admin') isAdmin = true;
   if (!isAdmin && profile?.status === 'disabled') {
-    return { ok: false, isAdmin: false, status: 403, error: 'Account disabled' };
+    return {
+      ok: false,
+      isAdmin: false,
+      userId: user.id,
+      email: (user.email || '').toLowerCase(),
+      status: 403,
+      error: 'Account disabled',
+    };
   }
 
-  return { ok: true, isAdmin, status: 200 };
+  return {
+    ok: true,
+    isAdmin,
+    userId: user.id,
+    email: (user.email || '').trim().toLowerCase(),
+    status: 200,
+  };
 }
 
 async function cached<T>(key: string, loader: () => Promise<T>): Promise<{ data: T; hit: boolean }> {
@@ -59,6 +101,77 @@ async function cached<T>(key: string, loader: () => Promise<T>): Promise<{ data:
   const data = await loader();
   contentCache.set(key, data);
   return { data, hit: false };
+}
+
+async function getAccessPolicy(supabase: SupabaseClient): Promise<AccessPolicy> {
+  const { data } = await cached<AccessPolicy>('access:policy', async () => {
+    const [{ data: subjects, error: sErr }, { data: grants, error: gErr }] = await Promise.all([
+      supabase.from('subjects').select('id, slug, access_mode'),
+      supabase.from('subject_access').select('subject_id, user_id, user_email'),
+    ]);
+    if (sErr) throw sErr;
+
+    const normalizedSubjects = ((subjects || []) as Array<{ id: string; slug: string; access_mode?: string }>).map(
+      (s) => ({
+        id: s.id,
+        slug: s.slug,
+        access_mode: (s.access_mode === 'public' ? 'public' : 'restricted') as 'public' | 'restricted',
+      })
+    );
+
+    // If subject_access table hasn't been created yet, keep fail-closed for restricted subjects
+    const normalizedGrants = gErr
+      ? []
+      : ((grants || []) as Array<{ subject_id: string; user_id: string | null; user_email: string }>).map(
+          (g) => ({
+            subject_id: g.subject_id,
+            user_id: g.user_id,
+            user_email: (g.user_email || '').trim().toLowerCase(),
+          })
+        );
+
+    return { subjects: normalizedSubjects, grants: normalizedGrants };
+  });
+  return data;
+}
+
+async function getUserAccessScope(
+  supabase: SupabaseClient,
+  auth: VerifiedUser
+): Promise<UserAccessScope> {
+  if (auth.isAdmin) {
+    return { isAdmin: true, allowedIds: new Set(), allowedSlugs: new Set() };
+  }
+
+  const policy = await getAccessPolicy(supabase);
+  const grantedSubjectIds = new Set<string>();
+  for (const grant of policy.grants) {
+    if (
+      (grant.user_id && grant.user_id === auth.userId) ||
+      (auth.email && grant.user_email === auth.email)
+    ) {
+      grantedSubjectIds.add(grant.subject_id);
+    }
+  }
+
+  const allowedIds = new Set<string>();
+  const allowedSlugs = new Set<string>();
+  for (const s of policy.subjects) {
+    if (s.access_mode === 'public' || grantedSubjectIds.has(s.id)) {
+      allowedIds.add(s.id);
+      allowedSlugs.add(s.slug);
+    }
+  }
+
+  return { isAdmin: false, allowedIds, allowedSlugs };
+}
+
+function canAccessSlug(scope: UserAccessScope, subjectSlug: string): boolean {
+  return scope.isAdmin || scope.allowedSlugs.has(subjectSlug);
+}
+
+function canAccessId(scope: UserAccessScope, subjectId: string): boolean {
+  return scope.isAdmin || scope.allowedIds.has(subjectId);
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -100,6 +213,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const supabase = getSupabase();
+    const scope = await getUserAccessScope(supabase, auth);
     let result: { data: unknown; hit: boolean };
 
     switch (action) {
@@ -109,17 +223,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       case 'subjects': {
-        result = await cached('subjects:all', async () => {
+        const raw = await cached('subjects:all', async () => {
           const { data, error } = await supabase.from('subjects').select('*').order('order');
           if (error) throw error;
-          return data || [];
+          return (data || []) as Array<{ id: string } & Record<string, unknown>>;
         });
+        result = {
+          data: scope.isAdmin ? raw.data : raw.data.filter((s) => canAccessId(scope, s.id)),
+          hit: raw.hit,
+        };
         break;
       }
 
       case 'subject': {
         const slug = String(req.query.slug || '');
         if (!slug) return res.status(400).json({ error: 'Missing slug' });
+        if (!canAccessSlug(scope, slug)) {
+          return res.status(403).json({ error: 'You do not have access to this subject' });
+        }
         result = await cached(`subject:${slug}`, async () => {
           const { data, error } = await supabase
             .from('subjects')
@@ -133,7 +254,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       case 'subject-metas': {
-        result = await cached('subjects:metas', async () => {
+        const raw = await cached('subjects:metas', async () => {
           const { data: subjects, error } = await supabase
             .from('subjects')
             .select('*')
@@ -152,17 +273,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 description: subject.description || '',
                 icon: subject.icon || '📚',
                 chapterCount: chapterCount || 0,
+                access_mode: (subject.access_mode === 'public' ? 'public' : 'restricted') as
+                  | 'public'
+                  | 'restricted',
               };
             })
           );
           return metas;
         });
+        result = {
+          data: scope.isAdmin ? raw.data : raw.data.filter((s) => canAccessId(scope, s.id)),
+          hit: raw.hit,
+        };
         break;
       }
 
       case 'chapters': {
         const subjectSlug = String(req.query.subjectSlug || '');
         if (!subjectSlug) return res.status(400).json({ error: 'Missing subjectSlug' });
+        if (!canAccessSlug(scope, subjectSlug)) {
+          return res.status(403).json({ error: 'You do not have access to this subject' });
+        }
         result = await cached(`chapters:${subjectSlug}`, async () => {
           const { data: subject } = await supabase
             .from('subjects')
@@ -204,6 +335,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!subjectSlug || !chapterSlug) {
           return res.status(400).json({ error: 'Missing subjectSlug or chapterSlug' });
         }
+        if (!canAccessSlug(scope, subjectSlug)) {
+          return res.status(403).json({ error: 'You do not have access to this subject' });
+        }
         result = await cached(`chapter:${subjectSlug}/${chapterSlug}`, async () => {
           const { data: subject } = await supabase
             .from('subjects')
@@ -229,6 +363,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const chapterSlug = String(req.query.chapterSlug || '');
         if (!subjectSlug || !chapterSlug) {
           return res.status(400).json({ error: 'Missing subjectSlug or chapterSlug' });
+        }
+        if (!canAccessSlug(scope, subjectSlug)) {
+          return res.status(403).json({ error: 'You do not have access to this subject' });
         }
         result = await cached(`subchapters:${subjectSlug}/${chapterSlug}`, async () => {
           const { data: subject } = await supabase
@@ -294,6 +431,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!subjectSlug || !chapterSlug || !subchapterSlug) {
           return res.status(400).json({ error: 'Missing slug parameters' });
         }
+        if (!canAccessSlug(scope, subjectSlug)) {
+          return res.status(403).json({ error: 'You do not have access to this subject' });
+        }
         result = await cached(
           `topic:${subjectSlug}/${chapterSlug}/${subchapterSlug}`,
           async () => {
@@ -351,7 +491,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'question': {
         const shortId = Number(req.query.shortId);
         if (!shortId) return res.status(400).json({ error: 'Missing shortId' });
-        result = await cached(`question:short:${shortId}`, async () => {
+        const raw = await cached<{
+          question: Record<string, unknown>;
+          subchapterSlug: string;
+          chapterSlug: string;
+          subjectSlug: string;
+        } | null>(`question:short:${shortId}`, async () => {
           const { data: question, error } = await supabase
             .from('questions')
             .select('*')
@@ -384,51 +529,98 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             subjectSlug: subject.slug,
           };
         });
+        if (raw.data && !canAccessSlug(scope, raw.data.subjectSlug)) {
+          return res.status(403).json({ error: 'You do not have access to this subject' });
+        }
+        result = raw;
         break;
       }
 
       case 'stats': {
-        result = await cached('stats:overall', async () => {
-          const [sRes, cRes, qRes] = await Promise.all([
-            supabase.from('subjects').select('*', { count: 'exact', head: true }),
-            supabase.from('chapters').select('*', { count: 'exact', head: true }),
-            supabase.from('questions').select('*', { count: 'exact', head: true }),
-          ]);
-          return {
-            totalSubjects: sRes.count || 0,
-            totalChapters: cRes.count || 0,
-            totalQuestions: qRes.count || 0,
-          };
-        });
+        if (scope.isAdmin) {
+          result = await cached('stats:overall', async () => {
+            const [sRes, cRes, qRes] = await Promise.all([
+              supabase.from('subjects').select('*', { count: 'exact', head: true }),
+              supabase.from('chapters').select('*', { count: 'exact', head: true }),
+              supabase.from('questions').select('*', { count: 'exact', head: true }),
+            ]);
+            return {
+              totalSubjects: sRes.count || 0,
+              totalChapters: cRes.count || 0,
+              totalQuestions: qRes.count || 0,
+            };
+          });
+        } else {
+          const allowedArray = Array.from(scope.allowedIds);
+          if (allowedArray.length === 0) {
+            result = {
+              data: { totalSubjects: 0, totalChapters: 0, totalQuestions: 0 },
+              hit: true,
+            };
+          } else {
+            const cacheKey = `stats:scope:${allowedArray.sort().join(',')}`;
+            result = await cached(cacheKey, async () => {
+              const { data: chRows } = await supabase
+                .from('chapters')
+                .select('id')
+                .in('subject_id', allowedArray);
+              const chIds = (chRows || []).map((c) => c.id);
+              let totalQuestions = 0;
+              if (chIds.length > 0) {
+                const { data: scRows } = await supabase
+                  .from('subchapters')
+                  .select('id')
+                  .in('chapter_id', chIds);
+                const scIds = (scRows || []).map((sc) => sc.id);
+                if (scIds.length > 0) {
+                  const { count } = await supabase
+                    .from('questions')
+                    .select('*', { count: 'exact', head: true })
+                    .in('subchapter_id', scIds);
+                  totalQuestions = count || 0;
+                }
+              }
+              return {
+                totalSubjects: allowedArray.length,
+                totalChapters: chIds.length,
+                totalQuestions,
+              };
+            });
+          }
+        }
         break;
       }
 
       case 'recent-subjects': {
         const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 4));
-        result = await cached(`recent:subjects:${limit}`, async () => {
+        const raw = await cached('subjects:recent:pool', async () => {
           const { data, error } = await supabase
             .from('subjects')
             .select('*')
             .order('created_at', { ascending: false })
-            .limit(limit);
+            .limit(40);
           if (error) throw error;
-          return data || [];
+          return (data || []) as Array<{ id: string } & Record<string, unknown>>;
         });
+        const filtered = scope.isAdmin
+          ? raw.data
+          : raw.data.filter((s) => canAccessId(scope, s.id));
+        result = { data: filtered.slice(0, limit), hit: raw.hit };
         break;
       }
 
       case 'recent-questions': {
         const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 5));
-        result = await cached(`recent:questions:${limit}`, async () => {
+        const raw = await cached('recent:questions:pool', async () => {
           const { data, error } = await supabase
             .from('questions')
             .select('*')
             .order('created_at', { ascending: false })
-            .limit(limit);
+            .limit(50);
           if (error) throw error;
           if (!data || data.length === 0) return [];
 
-          return Promise.all(
+          const enriched = await Promise.all(
             data.map(async (q) => {
               const { data: sc } = await supabase
                 .from('subchapters')
@@ -468,7 +660,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               };
             })
           );
+          return enriched.filter((q) => !!q.subject_slug);
         });
+        const filtered = scope.isAdmin
+          ? raw.data
+          : raw.data.filter((q) => canAccessSlug(scope, q.subject_slug));
+        result = { data: filtered.slice(0, limit), hit: raw.hit };
         break;
       }
 

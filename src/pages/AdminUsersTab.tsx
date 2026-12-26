@@ -13,14 +13,24 @@ import {
   ChevronRight,
   X,
   Lock,
+  Globe,
   CheckCircle2,
   Ban,
 } from 'lucide-react';
+import type { SubjectWithAccessMeta } from '@qbank/shared';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { StatCard } from '../components/ui/StatCard';
 import { useAuth } from '../contexts/AuthContext';
-import { supabase } from '../lib/supabase';
+import {
+  getUserSubjectAccess,
+  grantSubjectAccess,
+  listProfiles,
+  listSubjectsWithAccess,
+  revokeSubjectAccess,
+  updateUserRole,
+  updateUserStatus,
+} from '../data/access';
 
 export type UserRole = 'admin' | 'user';
 export type UserStatus = 'active' | 'disabled';
@@ -79,8 +89,15 @@ const UserDetailModal: React.FC<{
   onRoleChange: (profile: UserProfileRow, role: UserRole) => void;
   onToggleStatus: (profile: UserProfileRow) => void;
 }> = ({ profile, isSelf, actionLoading, onClose, onRoleChange, onToggleStatus }) => {
+  const { user: currentUser } = useAuth();
   const effectiveStatus: UserStatus = profile.status || 'active';
   const isDisabled = effectiveStatus === 'disabled';
+
+  const [allSubjects, setAllSubjects] = useState<SubjectWithAccessMeta[]>([]);
+  const [grantedSubjectIds, setGrantedSubjectIds] = useState<Set<string>>(new Set());
+  const [loadingAccess, setLoadingAccess] = useState(true);
+  const [togglingSubjectId, setTogglingSubjectId] = useState<string | null>(null);
+  const [accessError, setAccessError] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -89,6 +106,60 @@ const UserDetailModal: React.FC<{
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingAccess(true);
+    setAccessError(null);
+    Promise.all([
+      listSubjectsWithAccess(),
+      getUserSubjectAccess(profile.id, profile.email),
+    ])
+      .then(([subjects, grants]) => {
+        if (!active) return;
+        setAllSubjects(subjects);
+        setGrantedSubjectIds(new Set(grants.map((g) => g.subject_id)));
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setAccessError(
+          err instanceof Error ? err.message : 'Run subject_access SQL migration to manage access.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingAccess(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile.id, profile.email]);
+
+  const handleToggleSubject = async (subject: SubjectWithAccessMeta) => {
+    if (!profile.email) return;
+    const hasGrant = grantedSubjectIds.has(subject.id);
+    setTogglingSubjectId(subject.id);
+    try {
+      if (hasGrant) {
+        await revokeSubjectAccess(subject.id, profile.email);
+        setGrantedSubjectIds((prev) => {
+          const next = new Set(prev);
+          next.delete(subject.id);
+          return next;
+        });
+      } else {
+        await grantSubjectAccess(
+          subject.id,
+          [{ user_id: profile.id, user_email: profile.email }],
+          currentUser?.id ?? null
+        );
+        setGrantedSubjectIds((prev) => new Set(prev).add(subject.id));
+      }
+    } catch (err: unknown) {
+      setAccessError(err instanceof Error ? err.message : 'Failed to update subject access');
+    } finally {
+      setTogglingSubjectId(null);
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -261,16 +332,91 @@ const UserDetailModal: React.FC<{
               </p>
             )}
 
-            {/* Exclusive Access Foundation */}
-            <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                <Lock className="h-3.5 w-3.5 text-primary" />
-                Exclusive Access &amp; Permissions (Coming Soon)
+            {/* Per-Subject Access Control */}
+            <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                  <Lock className="h-3.5 w-3.5 text-primary" />
+                  Subject Access
+                </div>
+                {profile.role === 'admin' && (
+                  <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                    Admins access all subjects
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-muted-foreground">
-                Per-subject, premium batch, and feature-level access flags will appear here
-                without changing the user&apos;s active/disabled status.
-              </p>
+
+              {accessError && (
+                <p className="text-xs text-rose-500">{accessError}</p>
+              )}
+
+              {loadingAccess ? (
+                <p className="text-xs text-muted-foreground animate-pulse py-2">
+                  Loading subject access…
+                </p>
+              ) : allSubjects.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No subjects created yet.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {allSubjects.map((s) => {
+                    const isPublic = s.access_mode === 'public';
+                    const hasGrant = grantedSubjectIds.has(s.id);
+                    const lockedAll = profile.role === 'admin' || !profile.email;
+
+                    return (
+                      <div
+                        key={s.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-card px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-base select-none">{s.icon || '📚'}</span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-foreground truncate">
+                              {s.name}
+                            </p>
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-medium ${
+                                isPublic
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-amber-600 dark:text-amber-400'
+                              }`}
+                            >
+                              {isPublic ? <Globe className="h-2.5 w-2.5" /> : <Lock className="h-2.5 w-2.5" />}
+                              {isPublic ? 'Public' : 'Restricted'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {lockedAll ? (
+                          <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                            Full access
+                          </span>
+                        ) : isPublic ? (
+                          <span className="text-[10px] font-medium text-muted-foreground shrink-0">
+                            Open (Public)
+                          </span>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant={hasGrant ? 'outline' : 'primary'}
+                            disabled={togglingSubjectId === s.id}
+                            onClick={() => handleToggleSubject(s)}
+                            className={`h-7 px-2.5 text-[11px] shrink-0 ${
+                              hasGrant ? 'border-rose-500/30 text-rose-500 hover:bg-rose-500/10' : ''
+                            }`}
+                          >
+                            {togglingSubjectId === s.id
+                              ? 'Saving…'
+                              : hasGrant
+                              ? 'Revoke'
+                              : 'Grant'}
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </motion.div>
@@ -302,17 +448,7 @@ export const AdminUsersTab: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: fetchErr } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (fetchErr) throw fetchErr;
-      const list = ((data as UserProfileRow[]) || []).sort((a, b) => {
-        if (a.role === 'admin' && b.role !== 'admin') return -1;
-        if (a.role !== 'admin' && b.role === 'admin') return 1;
-        return 0;
-      });
+      const list = await listProfiles();
       setProfiles(list);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load users');
@@ -329,11 +465,7 @@ export const AdminUsersTab: React.FC = () => {
     if (target.id === currentUser?.id || target.role === newRole) return;
     setActionLoadingId(target.id);
     try {
-      const { error: updateErr } = await supabase
-        .from('profiles')
-        .update({ role: newRole })
-        .eq('id', target.id);
-      if (updateErr) throw updateErr;
+      await updateUserRole(target.id, newRole);
 
       setProfiles((prev) =>
         prev.map((p) => (p.id === target.id ? { ...p, role: newRole } : p))
@@ -364,11 +496,7 @@ export const AdminUsersTab: React.FC = () => {
 
     setActionLoadingId(target.id);
     try {
-      const { error: updateErr } = await supabase
-        .from('profiles')
-        .update({ status: nextStatus })
-        .eq('id', target.id);
-      if (updateErr) throw updateErr;
+      await updateUserStatus(target.id, nextStatus);
 
       setProfiles((prev) =>
         prev.map((p) => (p.id === target.id ? { ...p, status: nextStatus } : p))

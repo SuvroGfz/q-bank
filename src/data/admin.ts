@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { clearCache } from '../hooks/useAsync';
 
-async function invalidateAllCaches() {
+export async function invalidateAllCaches() {
   clearCache();
   if (typeof window === 'undefined' || ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
     return;

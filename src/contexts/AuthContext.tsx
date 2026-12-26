@@ -2,6 +2,8 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { isAdminEmail } from '@qbank/shared';
 import { supabase } from '../lib/supabase';
+import { clearCache } from '../hooks/useAsync';
+import { clearRecentVisits } from '../lib/recentlyVisited';
 
 export type AccountStatus = 'active' | 'disabled';
 interface AuthContextType {
@@ -108,6 +110,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
+    clearCache();
+    clearRecentVisits();
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error('Sign-out error:', error.message);

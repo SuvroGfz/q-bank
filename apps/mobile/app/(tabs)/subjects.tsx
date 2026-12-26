@@ -8,8 +8,9 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Layers, ChevronRight } from 'lucide-react-native';
+import { Layers, ChevronRight, Lock, Globe } from 'lucide-react-native';
 import { getSubjectColor } from '@qbank/shared';
+import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { useAsync } from '../../src/hooks/useAsync';
 import { qbankApi } from '../../src/lib/supabase';
@@ -18,6 +19,7 @@ import { LoadingView } from '../../src/components/ui/LoadingView';
 import { EmptyState } from '../../src/components/ui/EmptyState';
 
 export default function SubjectsScreen() {
+  const { isAdmin } = useAuth();
   const { colors, isDark } = useTheme();
   const router = useRouter();
 
@@ -89,6 +91,30 @@ export default function SubjectsScreen() {
                             {subject.chapterCount === 1 ? 'Chapter' : 'Chapters'}
                           </Text>
                         </View>
+                        {isAdmin && subject.access_mode ? (
+                          <View
+                            style={[
+                              styles.countPill,
+                              subject.access_mode === 'public'
+                                ? { backgroundColor: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.35)' }
+                                : { backgroundColor: 'rgba(245,158,11,0.12)', borderColor: 'rgba(245,158,11,0.35)' },
+                            ]}
+                          >
+                            {subject.access_mode === 'public' ? (
+                              <Globe size={11} color="#10B981" />
+                            ) : (
+                              <Lock size={11} color="#F59E0B" />
+                            )}
+                            <Text
+                              style={[
+                                styles.countText,
+                                { color: subject.access_mode === 'public' ? '#10B981' : '#F59E0B' },
+                              ]}
+                            >
+                              {subject.access_mode === 'public' ? 'Public' : 'Restricted'}
+                            </Text>
+                          </View>
+                        ) : null}
                       </View>
                     </View>
                     <ChevronRight size={20} color={colors.mutedForeground} />
@@ -100,9 +126,13 @@ export default function SubjectsScreen() {
         </View>
       ) : (
         <EmptyState
-          icon={Layers}
-          title="No Subjects Yet"
-          description="Subjects will appear here once added from the Web Admin Panel."
+          icon={Lock}
+          title={isAdmin ? 'No Subjects Yet' : 'No Subjects Assigned Yet'}
+          description={
+            isAdmin
+              ? 'Subjects will appear here once added from the Web Admin Panel.'
+              : 'Your account does not have access to any subjects yet. Ask an admin to grant you access.'
+          }
         />
       )}
     </ScrollView>
