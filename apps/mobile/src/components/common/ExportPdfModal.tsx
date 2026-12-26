@@ -7,9 +7,11 @@ import {
   Switch,
   ActivityIndicator,
   StyleSheet,
-  SafeAreaView,
   Alert,
+  Platform,
+  StatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { FileDown, X } from 'lucide-react-native';
@@ -267,6 +269,11 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
   detail,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0
+  );
   const [exporting, setExporting] = useState(false);
   const [options, setOptions] = useState<ExportPdfOptions>({
     includeTheory: true,
@@ -316,9 +323,27 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
   ];
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <SafeAreaView style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={[styles.backdrop, { paddingTop: topInset }]}>
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              paddingBottom: 18 + insets.bottom,
+              paddingLeft: 18 + insets.left,
+              paddingRight: 18 + insets.right,
+            },
+          ]}
+        >
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <View style={styles.headerLeft}>
               <FileDown size={20} color={colors.action} />
@@ -364,7 +389,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
             )}
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 };

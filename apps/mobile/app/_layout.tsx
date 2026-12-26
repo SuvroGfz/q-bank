@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold } from '@expo-google-fonts/poppins';
@@ -63,7 +64,10 @@ function RootNavigator() {
 
   if (isAuthenticated && isDisabled) {
     return (
-      <View style={[styles.disabledWrap, { backgroundColor: colors.background }]}>
+      <SafeAreaView
+        edges={['top', 'bottom', 'left', 'right']}
+        style={[styles.disabledWrap, { backgroundColor: colors.background }]}
+      >
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <Card style={styles.disabledCard}>
           <View style={[styles.disabledIcon, { backgroundColor: colors.destructiveTint }]}>
@@ -88,7 +92,7 @@ function RootNavigator() {
             <Text style={[styles.signOutText, { color: colors.foreground }]}>Sign Out</Text>
           </TouchableOpacity>
         </Card>
-      </View>
+      </SafeAreaView>
     );
   }
 
@@ -125,11 +129,13 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <RootNavigator />
-      </AuthProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <RootNavigator />
+        </AuthProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
 

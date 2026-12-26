@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, ArrowRight, HelpCircle, List } from 'lucide-react-native';
 import { useTheme } from '../../../../../../src/contexts/ThemeContext';
 import { useAsync } from '../../../../../../src/hooks/useAsync';
@@ -17,6 +18,7 @@ export default function FocusedQuestionScreen() {
     questionOrder: string;
   }>();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const router = useRouter();
 
@@ -70,7 +72,7 @@ export default function FocusedQuestionScreen() {
   return (
     <ScrollView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: 40 + insets.bottom }]}
     >
       <TouchableOpacity
         onPress={() => router.replace(topicPath as never)}

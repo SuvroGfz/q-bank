@@ -1,5 +1,14 @@
 import React, { useMemo } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-native';
+import {
+  Modal,
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+  StatusBar,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { X } from 'lucide-react-native';
 import type { ArtboardData } from '@qbank/shared';
@@ -20,6 +29,11 @@ export const ArtboardModal: React.FC<ArtboardModalProps> = ({
   title = 'Diagram',
 }) => {
   const { isDark, colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0
+  );
 
   const html = useMemo(
     () => buildArtboardHtml(data, { isDark, interactive: true }),
@@ -27,17 +41,50 @@ export const ArtboardModal: React.FC<ArtboardModalProps> = ({
   );
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-        <View style={[styles.header, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
-          <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={1}>
-            {title}
-          </Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={10}>
-            <X size={22} color={colors.foreground} />
-          </TouchableOpacity>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={[styles.safe, { backgroundColor: colors.background }]}>
+        <View
+          style={[
+            styles.headerOuter,
+            {
+              backgroundColor: colors.card,
+              borderBottomColor: colors.border,
+              paddingTop: topInset,
+              paddingLeft: insets.left,
+              paddingRight: insets.right,
+            },
+          ]}
+        >
+          <View style={styles.header}>
+            <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={1}>
+              {title}
+            </Text>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeBtn}
+              hitSlop={8}
+              accessibilityLabel="Close diagram"
+            >
+              <X size={22} color={colors.foreground} />
+            </TouchableOpacity>
+          </View>
         </View>
-        <View style={styles.viewer}>
+        <View
+          style={[
+            styles.viewer,
+            {
+              paddingBottom: insets.bottom,
+              paddingLeft: insets.left,
+              paddingRight: insets.right,
+            },
+          ]}
+        >
           <WebView
             source={{ html }}
             originWhitelist={['*']}
@@ -47,7 +94,7 @@ export const ArtboardModal: React.FC<ArtboardModalProps> = ({
             style={styles.webview}
           />
         </View>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 };
@@ -56,10 +103,12 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
   },
-  header: {
-    height: 54,
-    paddingHorizontal: 16,
+  headerOuter: {
     borderBottomWidth: 1,
+  },
+  header: {
+    height: 56,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -67,11 +116,15 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: 'Poppins_600SemiBold',
     flex: 1,
   },
   closeBtn: {
-    padding: 6,
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -8,
   },
   viewer: {
     flex: 1,

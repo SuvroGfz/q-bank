@@ -9,6 +9,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Lightbulb,
   Calculator,
@@ -47,6 +48,7 @@ export default function SubchapterScreen() {
     subchapterId: string;
   }>();
   const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const router = useRouter();
 
@@ -132,7 +134,7 @@ export default function SubchapterScreen() {
   return (
     <ScrollView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: 40 + insets.bottom }]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refetch} tintColor={colors.primary} />

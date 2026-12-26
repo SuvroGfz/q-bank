@@ -8,6 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChevronRight,
   HelpCircle,
@@ -29,6 +30,7 @@ export default function ChapterDetailScreen() {
     chapterId: string;
   }>();
   const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const router = useRouter();
 
@@ -88,7 +90,7 @@ export default function ChapterDetailScreen() {
   return (
     <ScrollView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}

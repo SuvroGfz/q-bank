@@ -8,6 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, HelpCircle, BookOpen } from 'lucide-react-native';
 import { useTheme } from '../../../src/contexts/ThemeContext';
 import { useAsync } from '../../../src/hooks/useAsync';
@@ -19,6 +20,7 @@ import { EmptyState } from '../../../src/components/ui/EmptyState';
 export default function SubjectDetailScreen() {
   const { subjectId } = useLocalSearchParams<{ subjectId: string }>();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const router = useRouter();
 
@@ -70,7 +72,7 @@ export default function SubjectDetailScreen() {
   return (
     <ScrollView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
