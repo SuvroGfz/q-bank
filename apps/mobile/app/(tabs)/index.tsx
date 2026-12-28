@@ -17,6 +17,7 @@ import {
   Clock,
   FileQuestion,
   Shield,
+  RefreshCw,
 } from 'lucide-react-native';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { useAuth } from '../../src/contexts/AuthContext';
@@ -81,15 +82,32 @@ export default function HomeScreen() {
             Recently added subjects, chapters & questions
           </Text>
         </View>
-        {isAdmin ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <TouchableOpacity
-            onPress={() => router.push('/(tabs)/profile')}
-            style={styles.adminPill}
+            onPress={onRefresh}
+            disabled={refreshingStats || refreshingSubjects || refreshingQuestions}
+            hitSlop={8}
+            style={{
+              padding: 7,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.card,
+            }}
+            accessibilityLabel="Refresh dashboard"
           >
-            <Shield size={12} color="#D97706" />
-            <Text style={styles.adminPillText}>Admin</Text>
+            <RefreshCw size={15} color={colors.primary} />
           </TouchableOpacity>
-        ) : null}
+          {isAdmin ? (
+            <TouchableOpacity
+              onPress={() => router.push('/(tabs)/profile')}
+              style={styles.adminPill}
+            >
+              <Shield size={12} color="#D97706" />
+              <Text style={styles.adminPillText}>Admin</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
 
       {/* Stats */}

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, BookOpen } from 'lucide-react';
 import { Card, CardContent } from '../ui/Card';
+import { ShareLinkButton } from '../common/ShareLinkButton';
 import type { ChapterMeta } from '../../types';
 
 export interface ChapterCardProps {
@@ -37,6 +38,11 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({ chapter, index }) => {
               <BookOpen className="h-3.5 w-3.5 text-primary" />
               {chapter.subchapterCount} {chapter.subchapterCount === 1 ? 'Topic' : 'Topics'}
             </span>
+
+            <ShareLinkButton
+              path={`/subjects/${chapter.subjectSlug}/${chapter.slug}`}
+              title={chapter.name}
+            />
 
             <div className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
               <ChevronRight className="h-5 w-5 group-hover:translate-x-0.5 transition-transform" />

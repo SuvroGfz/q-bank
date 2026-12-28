@@ -10,6 +10,7 @@ import {
   Sparkles,
   History,
   Trash2,
+  RefreshCw,
 } from 'lucide-react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { StatCard } from '../components/ui/StatCard';
@@ -39,24 +40,29 @@ const VISIT_BADGE_STYLES: Record<RecentVisitItem['type'], string> = {
 export const HomePage: React.FC = () => {
   const [recentVisits, setRecentVisits] = useState<RecentVisitItem[]>(() => getRecentVisits());
 
-  const { data: stats, loading: loadingStats } = useAsync(
-    () => getOverallStats(),
+  const { data: stats, loading: loadingStats, refreshing: refreshingStats, refetch: refetchStats } = useAsync(
+    (opts) => getOverallStats(opts),
     [],
     'home:stats',
     DASHBOARD_CACHE_TTL_MS
   );
-  const { data: recentSubjects, loading: loadingSubjects } = useAsync(
-    () => getRecentSubjects(4),
+  const { data: recentSubjects, loading: loadingSubjects, refreshing: refreshingSubjects, refetch: refetchSubjects } = useAsync(
+    (opts) => getRecentSubjects(4, opts),
     [],
     'home:recentSubjects',
     DASHBOARD_CACHE_TTL_MS
   );
-  const { data: recentQuestions, loading: loadingQuestions } = useAsync(
-    () => getRecentQuestions(5),
+  const { data: recentQuestions, loading: loadingQuestions, refreshing: refreshingQuestions, refetch: refetchQuestions } = useAsync(
+    (opts) => getRecentQuestions(5, opts),
     [],
     'home:recentQuestions',
     DASHBOARD_CACHE_TTL_MS
   );
+
+  const isRefreshing = refreshingStats || refreshingSubjects || refreshingQuestions;
+  const handleRefresh = () => {
+    void Promise.all([refetchStats(), refetchSubjects(), refetchQuestions()]);
+  };
 
   const handleClearVisits = () => {
     clearRecentVisits();
@@ -78,7 +84,19 @@ export const HomePage: React.FC = () => {
         title="Dashboard"
         subtitle="Overview of your Question Bank — recently added content and stats at a glance."
         icon={<BookOpen className="h-6 w-6 text-primary" />}
-      />
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          className="gap-1.5 text-xs"
+          title="Refresh dashboard from server"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
+        </Button>
+      </PageHeader>
 
       {/* Stats Cards Overview */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">

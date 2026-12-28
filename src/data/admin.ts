@@ -1,7 +1,12 @@
 import { supabase } from '../lib/supabase';
 import { clearCache } from '../hooks/useAsync';
 
-export async function invalidateAllCaches() {
+export type CacheInvalidationScope = 'all' | 'access' | 'content';
+
+export async function invalidateAllCaches(
+  options: { scope?: CacheInvalidationScope; prefix?: string } = {}
+) {
+  const scope = options.scope ?? 'all';
   clearCache();
   if (typeof window === 'undefined' || ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
     return;
@@ -15,6 +20,7 @@ export async function invalidateAllCaches() {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${session.access_token}`,
       },
+      body: JSON.stringify({ scope, prefix: options.prefix }),
     });
   } catch {
     // Non-blocking
@@ -36,7 +42,7 @@ export async function createSubject(data: {
     .select()
     .single();
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
   return result;
 }
 
@@ -54,14 +60,14 @@ export async function updateSubject(id: string, data: Partial<{
     .select()
     .single();
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
   return result;
 }
 
 export async function deleteSubject(id: string) {
   const { error } = await supabase.from('subjects').delete().eq('id', id);
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
 }
 
 // ---- Chapters ----
@@ -79,7 +85,7 @@ export async function createChapter(data: {
     .select()
     .single();
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
   return result;
 }
 
@@ -96,14 +102,14 @@ export async function updateChapter(id: string, data: Partial<{
     .select()
     .single();
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
   return result;
 }
 
 export async function deleteChapter(id: string) {
   const { error } = await supabase.from('chapters').delete().eq('id', id);
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
 }
 
 // ---- Subchapters ----
@@ -121,7 +127,7 @@ export async function createSubchapter(data: {
     .select()
     .single();
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
   return result;
 }
 
@@ -138,14 +144,14 @@ export async function updateSubchapter(id: string, data: Partial<{
     .select()
     .single();
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
   return result;
 }
 
 export async function deleteSubchapter(id: string) {
   const { error } = await supabase.from('subchapters').delete().eq('id', id);
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
 }
 
 // ---- Theory ----
@@ -165,6 +171,7 @@ export async function upsertTheory(subchapterId: string, content: string) {
       .select()
       .single();
     if (error) throw error;
+    await invalidateAllCaches({ scope: 'content' });
     return result;
   } else {
     const { data: result, error } = await supabase
@@ -173,6 +180,7 @@ export async function upsertTheory(subchapterId: string, content: string) {
       .select()
       .single();
     if (error) throw error;
+    await invalidateAllCaches({ scope: 'content' });
     return result;
   }
 }
@@ -192,14 +200,14 @@ export async function createFormula(data: {
     .select()
     .single();
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
   return result;
 }
 
 export async function deleteFormula(id: string) {
   const { error } = await supabase.from('formulas').delete().eq('id', id);
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
 }
 
 // ---- Questions ----
@@ -219,7 +227,7 @@ export async function createQuestion(data: {
     .select()
     .single();
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
   return result;
 }
 
@@ -238,12 +246,12 @@ export async function updateQuestion(id: string, data: Partial<{
     .select()
     .single();
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
   return result;
 }
 
 export async function deleteQuestion(id: string) {
   const { error } = await supabase.from('questions').delete().eq('id', id);
   if (error) throw error;
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'content' });
 }

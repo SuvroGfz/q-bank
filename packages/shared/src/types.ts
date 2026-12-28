@@ -96,6 +96,7 @@ export interface QuestionRow {
   solution_text: string | null;
   tags: string[];
   artboard_data: ArtboardData | null;
+  solution_artboard_data?: ArtboardData | null;
   created_at: string;
 }
 

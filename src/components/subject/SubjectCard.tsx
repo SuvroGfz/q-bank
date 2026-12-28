@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Layers, Lock, Globe } from 'lucide-react';
 import { Card, CardContent } from '../ui/Card';
+import { ShareLinkButton } from '../common/ShareLinkButton';
 import { useAuth } from '../../contexts/AuthContext';
 import type { SubjectMeta } from '../../types';
 
@@ -51,7 +52,8 @@ export const SubjectCard: React.FC<SubjectCardProps> = ({ subject }) => {
           </div>
         </CardContent>
 
-        <div className="px-6 py-4 border-t border-border/70 bg-muted/20 flex items-center justify-end text-xs font-medium text-muted-foreground rounded-b-xl">
+        <div className="px-6 py-4 border-t border-border/70 bg-muted/20 flex items-center justify-between text-xs font-medium text-muted-foreground rounded-b-xl">
+          <ShareLinkButton path={`/subjects/${subject.slug}`} title={subject.name} />
           <span className="inline-flex items-center gap-1 text-primary font-semibold group-hover:translate-x-0.5 transition-transform">
             Explore
             <ArrowRight className="h-3.5 w-3.5" />

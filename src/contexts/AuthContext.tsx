@@ -1,8 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { isAdminEmail } from '@qbank/shared';
 import { supabase } from '../lib/supabase';
-import { clearCache } from '../hooks/useAsync';
+import { clearCache, setCacheUserId } from '../hooks/useAsync';
 import { clearRecentVisits } from '../lib/recentlyVisited';
 
 export type AccountStatus = 'active' | 'disabled';
@@ -39,6 +39,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [userStatus, setUserStatus] = useState<AccountStatus>('active');
   const [loading, setLoading] = useState(true);
 
+  const dbRoleRef = useRef<string | null>(null);
+  const cacheVersionsRef = useRef<{ content: number; access: number }>({ content: 0, access: 0 });
+
+  const checkCacheVersions = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('cache_invalidation')
+        .select('scope, version');
+      if (error || !data) return;
+
+      let shouldClear = false;
+      for (const row of data as Array<{ scope: string; version: number | string }>) {
+        const next = Number(row.version) || 0;
+        if (row.scope === 'access') {
+          if (cacheVersionsRef.current.access !== 0 && next !== cacheVersionsRef.current.access) {
+            shouldClear = true;
+          }
+          cacheVersionsRef.current.access = next;
+        } else if (row.scope === 'content') {
+          if (cacheVersionsRef.current.content !== 0 && next !== cacheVersionsRef.current.content) {
+            shouldClear = true;
+          }
+          cacheVersionsRef.current.content = next;
+        }
+      }
+      if (shouldClear) {
+        clearCache();
+      }
+    } catch {
+      // Non-blocking if migration hasn't run yet
+    }
+  };
+
   const syncUserProfile = async (currentUser: User, isNewSignIn = false) => {
     try {
       const meta = currentUser.user_metadata || {};
@@ -61,11 +94,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .single();
 
       if (data?.role) {
+        if (dbRoleRef.current && dbRoleRef.current !== data.role) {
+          clearCache();
+        }
+        dbRoleRef.current = data.role;
         setDbRole(data.role);
       }
       if (data?.status === 'disabled' || data?.status === 'active') {
+        if (data.status === 'disabled') {
+          clearCache();
+        }
         setUserStatus(data.status);
       }
+      await checkCacheVersions();
     } catch {
       // Non-blocking: ignore if profiles table or status column is not created yet
     }
@@ -73,6 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
+      setCacheUserId(session?.user?.id ?? null);
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
@@ -83,19 +125,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
+        setCacheUserId(session?.user?.id ?? null);
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);
         if (session?.user) {
           syncUserProfile(session.user, event === 'SIGNED_IN');
         } else {
+          dbRoleRef.current = null;
+          cacheVersionsRef.current = { content: 0, access: 0 };
           setDbRole(null);
           setUserStatus('active');
         }
       }
     );
 
-    return () => subscription.unsubscribe();
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      supabase.auth.getSession().then(({ data: { session: active } }) => {
+        if (active?.user) {
+          void syncUserProfile(active.user, false);
+        }
+      });
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      subscription.unsubscribe();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   const signInWithGoogleToken = async (credential: string) => {

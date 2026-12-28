@@ -460,6 +460,50 @@ const MCP_TOOLS: McpTool[] = [
     requiresWrite: true,
   },
   {
+    name: 'set_solution_artboard',
+    description: 'Attach an Excalidraw artboard diagram to a question\'s step-by-step Solution section. Overwrites any existing solution artboard.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question_id: { type: 'string', description: 'Question UUID whose solution gets the diagram' },
+        elements: {
+          type: 'array',
+          items: { type: 'object' },
+          description: 'Array of Excalidraw elements (rectangle, ellipse, arrow, text, line, diamond, freedraw).',
+        },
+        appState: {
+          type: 'object',
+          description: 'Optional Excalidraw app state (e.g. viewBackgroundColor). Defaults to transparent.',
+        },
+      },
+      required: ['question_id', 'elements'],
+    },
+    requiresWrite: true,
+  },
+  {
+    name: 'get_solution_artboard',
+    description: 'Get the solution artboard data attached to a question (returns null if none attached)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question_id: { type: 'string', description: 'Question UUID' },
+      },
+      required: ['question_id'],
+    },
+  },
+  {
+    name: 'remove_solution_artboard',
+    description: 'Remove the solution artboard from a question',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question_id: { type: 'string', description: 'Question UUID' },
+      },
+      required: ['question_id'],
+    },
+    requiresWrite: true,
+  },
+  {
     name: 'set_theory_artboard',
     description: 'Attach an Excalidraw artboard diagram to a subchapter\'s Theory & Concepts section. Overwrites any existing theory artboard.',
     inputSchema: {
@@ -925,6 +969,52 @@ async function executeTool(
         return { content: [{ type: 'text', text: `Artboard removed from question ${data.short_id}.` }] };
       }
 
+      case 'set_solution_artboard': {
+        const artboardData = {
+          elements: args.elements,
+          appState: args.appState || { viewBackgroundColor: 'transparent' },
+          files: {},
+        };
+        const { data, error } = await supabase
+          .from('questions')
+          .update({ solution_artboard_data: artboardData })
+          .eq('id', args.question_id as string)
+          .select('id, short_id')
+          .single();
+        if (error) throw error;
+        const elCount = (args.elements as unknown[])?.length || 0;
+        return {
+          content: [{
+            type: 'text',
+            text: `Solution artboard set on question ${data.short_id} (${elCount} elements).\nQuestion ID: ${data.id}`,
+          }],
+        };
+      }
+
+      case 'get_solution_artboard': {
+        const { data, error } = await supabase
+          .from('questions')
+          .select('id, short_id, solution_artboard_data')
+          .eq('id', args.question_id as string)
+          .single();
+        if (error) throw error;
+        if (!data.solution_artboard_data) {
+          return { content: [{ type: 'text', text: `No solution artboard attached to question ${data.short_id}.` }] };
+        }
+        return { content: [{ type: 'text', text: JSON.stringify(data.solution_artboard_data, null, 2) }] };
+      }
+
+      case 'remove_solution_artboard': {
+        const { data, error } = await supabase
+          .from('questions')
+          .update({ solution_artboard_data: null })
+          .eq('id', args.question_id as string)
+          .select('id, short_id')
+          .single();
+        if (error) throw error;
+        return { content: [{ type: 'text', text: `Solution artboard removed from question ${data.short_id}.` }] };
+      }
+
       case 'set_theory_artboard': {
         const artboardData = {
           elements: args.elements,
@@ -1085,6 +1175,25 @@ function jsonRpcError(id: string | number | undefined, code: number, message: st
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
+const ACCESS_WRITE_TOOLS = new Set([
+  'set_subject_access_mode',
+  'grant_subject_access',
+  'revoke_subject_access',
+]);
+
+function invalidateCacheForTool(toolName: string): void {
+  if (ACCESS_WRITE_TOOLS.has(toolName)) {
+    contentCache.invalidatePrefix('access:');
+    contentCache.invalidatePrefix('stats:scope:');
+    if (toolName === 'set_subject_access_mode') {
+      contentCache.invalidatePrefix('subjects:');
+      contentCache.invalidatePrefix('subject:');
+    }
+    return;
+  }
+  contentCache.clear();
+}
+
 async function handleMcpRequest(
   request: JsonRpcRequest,
   permissions: string[]
@@ -1138,7 +1247,7 @@ async function handleMcpRequest(
       const result = await executeTool(toolName, toolArgs, permissions);
       const calledTool = MCP_TOOLS.find((t) => t.name === toolName);
       if (calledTool?.requiresWrite && !result.isError) {
-        contentCache.clear();
+        invalidateCacheForTool(toolName);
       }
       return { jsonrpc: '2.0', id, result };
     }

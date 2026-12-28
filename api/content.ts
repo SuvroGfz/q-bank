@@ -93,57 +93,150 @@ async function verifyUser(req: VercelRequest): Promise<VerifiedUser> {
   };
 }
 
-async function cached<T>(key: string, loader: () => Promise<T>): Promise<{ data: T; hit: boolean }> {
-  const hitValue = contentCache.get(key) as T | undefined;
-  if (hitValue !== undefined) {
-    return { data: hitValue, hit: true };
+const ACCESS_POLICY_TTL_MS = 10 * 1000; // 10s fallback TTL for volatile access grants
+const DYNAMIC_TTL_MS = 5 * 60 * 1000; // 5 min fallback TTL for stats & recent pools
+const CONTENT_TTL_MS = 30 * 60 * 1000; // 30 min for syllabus/topic payloads
+
+interface CacheVersionState {
+  content: number;
+  access: number;
+}
+
+const globalVersions = globalThis as unknown as {
+  __qbankCacheVersions?: CacheVersionState;
+};
+
+function getVersionState(): CacheVersionState {
+  if (!globalVersions.__qbankCacheVersions) {
+    globalVersions.__qbankCacheVersions = { content: 0, access: 0 };
+  }
+  return globalVersions.__qbankCacheVersions;
+}
+
+function evictAccessEntries(): number {
+  let removed = 0;
+  removed += contentCache.invalidatePrefix('access:');
+  removed += contentCache.invalidatePrefix('stats:scope:');
+  return removed;
+}
+
+function evictContentEntries(): number {
+  const prefixes = [
+    'subjects:',
+    'subject:',
+    'chapters:',
+    'chapter:',
+    'subchapters:',
+    'topic:',
+    'question:',
+    'stats:',
+    'recent:',
+  ];
+  let removed = 0;
+  for (const prefix of prefixes) {
+    removed += contentCache.invalidatePrefix(prefix);
+  }
+  return removed;
+}
+
+async function syncCacheWithDbVersion(supabase: SupabaseClient): Promise<void> {
+  try {
+    const { data, error } = await supabase
+      .from('cache_invalidation')
+      .select('scope, version');
+    if (error || !data) return;
+
+    const state = getVersionState();
+    for (const row of data as Array<{ scope: string; version: number | string }>) {
+      const next = Number(row.version) || 0;
+      if (row.scope === 'access') {
+        if (state.access !== 0 && next !== state.access) {
+          evictAccessEntries();
+        }
+        state.access = next;
+      } else if (row.scope === 'content') {
+        if (state.content !== 0 && next !== state.content) {
+          evictContentEntries();
+        }
+        state.content = next;
+      }
+    }
+  } catch {
+    // Gracefully fall back to TTL-based eviction if migration hasn't run yet
+  }
+}
+
+async function cached<T>(
+  key: string,
+  loader: () => Promise<T>,
+  options: { ttlMs?: number; bypass?: boolean } = {}
+): Promise<{ data: T; hit: boolean }> {
+  if (!options.bypass) {
+    const hitValue = contentCache.get(key) as T | undefined;
+    if (hitValue !== undefined) {
+      return { data: hitValue, hit: true };
+    }
   }
   const data = await loader();
-  contentCache.set(key, data);
+  contentCache.set(key, data, options.ttlMs);
   return { data, hit: false };
 }
 
-async function getAccessPolicy(supabase: SupabaseClient): Promise<AccessPolicy> {
-  const { data } = await cached<AccessPolicy>('access:policy', async () => {
-    const [{ data: subjects, error: sErr }, { data: grants, error: gErr }] = await Promise.all([
-      supabase.from('subjects').select('id, slug, access_mode'),
-      supabase.from('subject_access').select('subject_id, user_id, user_email'),
-    ]);
-    if (sErr) throw sErr;
+async function getAccessPolicy(
+  supabase: SupabaseClient,
+  bypass = false
+): Promise<AccessPolicy> {
+  const { data } = await cached<AccessPolicy>(
+    'access:policy',
+    async () => {
+      const [{ data: subjects, error: sErr }, { data: grants, error: gErr }] = await Promise.all([
+        supabase.from('subjects').select('id, slug, access_mode'),
+        supabase.from('subject_access').select('subject_id, user_id, user_email'),
+      ]);
+      if (sErr) throw sErr;
 
-    const normalizedSubjects = ((subjects || []) as Array<{ id: string; slug: string; access_mode?: string }>).map(
-      (s) => ({
+      const normalizedSubjects = (
+        (subjects || []) as Array<{ id: string; slug: string; access_mode?: string }>
+      ).map((s) => ({
         id: s.id,
         slug: s.slug,
-        access_mode: (s.access_mode === 'public' ? 'public' : 'restricted') as 'public' | 'restricted',
-      })
-    );
+        access_mode: (s.access_mode === 'public' ? 'public' : 'restricted') as
+          | 'public'
+          | 'restricted',
+      }));
 
-    // If subject_access table hasn't been created yet, keep fail-closed for restricted subjects
-    const normalizedGrants = gErr
-      ? []
-      : ((grants || []) as Array<{ subject_id: string; user_id: string | null; user_email: string }>).map(
-          (g) => ({
+      // If subject_access table hasn't been created yet, keep fail-closed for restricted subjects
+      const normalizedGrants = gErr
+        ? []
+        : (
+            (grants || []) as Array<{
+              subject_id: string;
+              user_id: string | null;
+              user_email: string;
+            }>
+          ).map((g) => ({
             subject_id: g.subject_id,
             user_id: g.user_id,
             user_email: (g.user_email || '').trim().toLowerCase(),
-          })
-        );
+          }));
 
-    return { subjects: normalizedSubjects, grants: normalizedGrants };
-  });
+      return { subjects: normalizedSubjects, grants: normalizedGrants };
+    },
+    { ttlMs: ACCESS_POLICY_TTL_MS, bypass }
+  );
   return data;
 }
 
 async function getUserAccessScope(
   supabase: SupabaseClient,
-  auth: VerifiedUser
+  auth: VerifiedUser,
+  bypass = false
 ): Promise<UserAccessScope> {
   if (auth.isAdmin) {
     return { isAdmin: true, allowedIds: new Set(), allowedSlugs: new Set() };
   }
 
-  const policy = await getAccessPolicy(supabase);
+  const policy = await getAccessPolicy(supabase, bypass);
   const grantedSubjectIds = new Set<string>();
   for (const grant of policy.grants) {
     if (
@@ -177,7 +270,8 @@ function canAccessId(scope: UserAccessScope, subjectId: string): boolean {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-QBank-Refresh');
+  res.setHeader('Cache-Control', 'private, no-store');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -191,7 +285,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const action = String(req.query.action || '');
 
-    // POST /api/content?action=invalidate — clear or prefix-invalidate cache after admin edits
+    // POST /api/content?action=invalidate — targeted or full cache eviction after admin edits
     if (req.method === 'POST') {
       if (action !== 'invalidate') {
         return res.status(400).json({ error: 'Unknown POST action' });
@@ -200,9 +294,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(403).json({ error: 'Admin access required' });
       }
       const prefix = typeof req.body?.prefix === 'string' ? req.body.prefix : '';
+      const scope = typeof req.body?.scope === 'string' ? req.body.scope : '';
       if (prefix) {
         const removed = contentCache.invalidatePrefix(prefix);
         return res.status(200).json({ ok: true, removed, stats: contentCache.getStats() });
+      }
+      if (scope === 'access') {
+        const removed = evictAccessEntries();
+        return res.status(200).json({ ok: true, scope, removed, stats: contentCache.getStats() });
+      }
+      if (scope === 'content') {
+        const removed = evictContentEntries();
+        return res.status(200).json({ ok: true, scope, removed, stats: contentCache.getStats() });
       }
       contentCache.clear();
       return res.status(200).json({ ok: true, cleared: true, stats: contentCache.getStats() });
@@ -213,7 +316,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const supabase = getSupabase();
-    const scope = await getUserAccessScope(supabase, auth);
+    const forceRefresh =
+      req.query.refresh === '1' ||
+      req.query.refresh === 'true' ||
+      req.headers['x-qbank-refresh'] === '1';
+
+    await syncCacheWithDbVersion(supabase);
+    const scope = await getUserAccessScope(supabase, auth, forceRefresh);
+    const contentCacheOpts = { ttlMs: CONTENT_TTL_MS, bypass: forceRefresh };
+    const dynamicCacheOpts = { ttlMs: DYNAMIC_TTL_MS, bypass: forceRefresh };
     let result: { data: unknown; hit: boolean };
 
     switch (action) {
@@ -227,7 +338,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const { data, error } = await supabase.from('subjects').select('*').order('order');
           if (error) throw error;
           return (data || []) as Array<{ id: string } & Record<string, unknown>>;
-        });
+        }, dynamicCacheOpts);
         result = {
           data: scope.isAdmin ? raw.data : raw.data.filter((s) => canAccessId(scope, s.id)),
           hit: raw.hit,
@@ -249,7 +360,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             .single();
           if (error && error.code !== 'PGRST116') throw error;
           return data ?? null;
-        });
+        }, contentCacheOpts);
         break;
       }
 
@@ -280,7 +391,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             })
           );
           return metas;
-        });
+        }, dynamicCacheOpts);
         result = {
           data: scope.isAdmin ? raw.data : raw.data.filter((s) => canAccessId(scope, s.id)),
           hit: raw.hit,
@@ -325,7 +436,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               };
             })
           );
-        });
+        }, contentCacheOpts);
         break;
       }
 
@@ -354,7 +465,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (error && error.code !== 'PGRST116') throw error;
           if (!chapter) return null;
           return { subject, chapter };
-        });
+        }, contentCacheOpts);
         break;
       }
 
@@ -419,7 +530,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               };
             })
           );
-        });
+        }, contentCacheOpts);
         break;
       }
 
@@ -483,7 +594,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               subjectSlug: subject.slug,
               subjectName: subject.name,
             };
-          }
+          },
+          contentCacheOpts
         );
         break;
       }
@@ -528,7 +640,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             chapterSlug: chapter.slug,
             subjectSlug: subject.slug,
           };
-        });
+        }, contentCacheOpts);
         if (raw.data && !canAccessSlug(scope, raw.data.subjectSlug)) {
           return res.status(403).json({ error: 'You do not have access to this subject' });
         }
@@ -549,13 +661,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               totalChapters: cRes.count || 0,
               totalQuestions: qRes.count || 0,
             };
-          });
+          }, dynamicCacheOpts);
         } else {
           const allowedArray = Array.from(scope.allowedIds);
           if (allowedArray.length === 0) {
             result = {
               data: { totalSubjects: 0, totalChapters: 0, totalQuestions: 0 },
-              hit: true,
+              hit: !forceRefresh,
             };
           } else {
             const cacheKey = `stats:scope:${allowedArray.sort().join(',')}`;
@@ -585,7 +697,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 totalChapters: chIds.length,
                 totalQuestions,
               };
-            });
+            }, dynamicCacheOpts);
           }
         }
         break;
@@ -601,7 +713,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             .limit(40);
           if (error) throw error;
           return (data || []) as Array<{ id: string } & Record<string, unknown>>;
-        });
+        }, dynamicCacheOpts);
         const filtered = scope.isAdmin
           ? raw.data
           : raw.data.filter((s) => canAccessId(scope, s.id));
@@ -661,7 +773,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             })
           );
           return enriched.filter((q) => !!q.subject_slug);
-        });
+        }, dynamicCacheOpts);
         const filtered = scope.isAdmin
           ? raw.data
           : raw.data.filter((q) => canAccessSlug(scope, q.subject_slug));

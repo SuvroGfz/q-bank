@@ -20,6 +20,7 @@ import {
   ChevronDown,
   ChevronUp,
   FileDown,
+  RefreshCw,
 } from 'lucide-react-native';
 import type { Difficulty } from '@qbank/shared';
 import { useTheme } from '../../../../../src/contexts/ThemeContext';
@@ -30,6 +31,7 @@ import { LoadingView } from '../../../../../src/components/ui/LoadingView';
 import { EmptyState } from '../../../../../src/components/ui/EmptyState';
 import { MathText } from '../../../../../src/components/common/MathText';
 import { ExportPdfModal } from '../../../../../src/components/common/ExportPdfModal';
+import { ShareLinkActions } from '../../../../../src/components/common/ShareLinkActions';
 import { ArtboardThumbnail } from '../../../../../src/components/artboard/ArtboardThumbnail';
 import { ArtboardModal } from '../../../../../src/components/artboard/ArtboardModal';
 import { QuestionItem } from '../../../../../src/components/question/QuestionItem';
@@ -149,14 +151,32 @@ export default function SubchapterScreen() {
             </Text>
             <Text style={[styles.title, { color: colors.foreground }]}>{subchapter.name}</Text>
           </View>
-          <TouchableOpacity
-            onPress={() => setPdfModalOpen(true)}
-            activeOpacity={0.85}
-            style={[styles.pdfBtn, { backgroundColor: colors.action }]}
-          >
-            <FileDown size={15} color={colors.actionForeground} />
-            <Text style={[styles.pdfBtnText, { color: colors.actionForeground }]}>PDF</Text>
-          </TouchableOpacity>
+          <View style={{ alignItems: 'flex-end', gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => setPdfModalOpen(true)}
+              activeOpacity={0.85}
+              style={[styles.pdfBtn, { backgroundColor: colors.action }]}
+            >
+              <FileDown size={15} color={colors.actionForeground} />
+              <Text style={[styles.pdfBtnText, { color: colors.actionForeground }]}>PDF</Text>
+            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <ShareLinkActions
+                path={`/subjects/${subjectSlug}/${chapterSlug}/${subchapter.slug}`}
+                label={subchapter.name}
+                size={15}
+              />
+              <TouchableOpacity
+                onPress={refetch}
+                disabled={refreshing}
+                hitSlop={8}
+                style={{ padding: 4 }}
+                accessibilityLabel="Refresh topic"
+              >
+                <RefreshCw size={15} color={colors.primary} />
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
         {subchapter.description ? (
           <Text style={[styles.desc, { color: colors.mutedForeground }]}>

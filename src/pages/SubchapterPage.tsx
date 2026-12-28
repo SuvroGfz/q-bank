@@ -16,10 +16,12 @@ import {
   X,
   ExternalLink,
   FileDown,
+  RefreshCw,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { Breadcrumb } from '../components/common/Breadcrumb';
+import { ShareLinkButton } from '../components/common/ShareLinkButton';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent } from '../components/ui/Card';
@@ -46,7 +48,9 @@ const QuestionItem: React.FC<{
   const [showSolution, setShowSolution] = useState(false);
   const [copied, setCopied] = useState(false);
   const [artboardOpen, setArtboardOpen] = useState(false);
+  const [solutionArtboardOpen, setSolutionArtboardOpen] = useState(false);
 
+  const hasSolution = Boolean(question.solution_text || question.solution_artboard_data);
   const effectiveShowAnswer = printConfig ? printConfig.includeAnswers : showAnswer;
   const effectiveShowSolution = printConfig ? printConfig.includeSolutions : showSolution;
   const showArtboard = !printConfig || printConfig.includeArtboards;
@@ -149,7 +153,7 @@ const QuestionItem: React.FC<{
               {showAnswer ? 'Hide Answer' : 'Show Answer'}
             </Button>
           )}
-          {question.solution_text && (
+          {hasSolution && (
             <Button
               variant={showSolution ? 'secondary' : 'outline'}
               size="sm"
@@ -198,32 +202,58 @@ const QuestionItem: React.FC<{
 
         {/* Solution */}
         {printConfig ? (
-          effectiveShowSolution && question.solution_text && (
-            <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20">
-              <p className="text-xs font-semibold text-amber-600 mb-2 uppercase tracking-wide">
+          effectiveShowSolution && (question.solution_text || (question.solution_artboard_data && showArtboard)) && (
+            <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20 space-y-3">
+              <p className="text-xs font-semibold text-amber-600 mb-1 uppercase tracking-wide">
                 💡 Step-by-Step Solution
               </p>
-              <div className="text-sm text-foreground leading-relaxed">
-                <MathText>{question.solution_text}</MathText>
-              </div>
+              {question.solution_text && (
+                <div className="text-sm text-foreground leading-relaxed">
+                  <MathText>{question.solution_text}</MathText>
+                </div>
+              )}
+              {question.solution_artboard_data && showArtboard && (
+                <div className="print-avoid-break">
+                  <ArtboardThumbnail
+                    data={question.solution_artboard_data}
+                    onClick={() => setSolutionArtboardOpen(true)}
+                  />
+                </div>
+              )}
             </div>
           )
         ) : (
           <AnimatePresence>
-            {effectiveShowSolution && question.solution_text && (
+            {effectiveShowSolution && hasSolution && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
                 className="overflow-hidden"
               >
-                <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20">
-                  <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-2 uppercase tracking-wide">
+                <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20 space-y-3">
+                  <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1 uppercase tracking-wide">
                     💡 Step-by-Step Solution
                   </p>
-                  <div className="text-sm text-foreground leading-relaxed">
-                    <MathText>{question.solution_text}</MathText>
-                  </div>
+                  {question.solution_text && (
+                    <div className="text-sm text-foreground leading-relaxed">
+                      <MathText>{question.solution_text}</MathText>
+                    </div>
+                  )}
+                  {question.solution_artboard_data && (
+                    <div className="print-avoid-break">
+                      <ArtboardThumbnail
+                        data={question.solution_artboard_data}
+                        onClick={() => setSolutionArtboardOpen(true)}
+                      />
+                      <ArtboardModal
+                        open={solutionArtboardOpen}
+                        onClose={() => setSolutionArtboardOpen(false)}
+                        data={question.solution_artboard_data}
+                        title={`Q${question.order} — Solution Diagram`}
+                      />
+                    </div>
+                  )}
                 </div>
               </motion.div>
             )}
@@ -295,10 +325,10 @@ export const SubchapterPage: React.FC = () => {
     setTimeout(waitAndPrint, 200);
   };
 
-  const { data, loading } = useAsync(
-    () =>
+  const { data, loading, refreshing, refetch } = useAsync(
+    (opts) =>
       subjectId && chapterId && subchapterId
-        ? getSubchapterDetail(subjectId, chapterId, subchapterId)
+        ? getSubchapterDetail(subjectId, chapterId, subchapterId, opts)
         : Promise.resolve(null),
     [subjectId, chapterId, subchapterId],
     subjectId && chapterId && subchapterId
@@ -449,18 +479,37 @@ export const SubchapterPage: React.FC = () => {
           subtitle={subchapter.description || ''}
           icon={<BookOpen className="h-6 w-6 text-primary" />}
         >
-          <div className="flex items-center gap-2 no-print">
+          <div className="flex flex-wrap items-center gap-2 no-print">
             {focusedQuestion && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setExportModalOpen(true)}
-                className="gap-1.5 text-xs"
-              >
-                <FileDown className="h-3.5 w-3.5" />
-                <span>Export PDF</span>
-              </Button>
+              <>
+                <ShareLinkButton
+                  path={`${topicUrl}/q/${questionOrder}`}
+                  title={`${subchapter.name} — Q${questionOrder}`}
+                  showLabel
+                  showShare
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setExportModalOpen(true)}
+                  className="gap-1.5 text-xs"
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  <span>Export PDF</span>
+                </Button>
+              </>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              disabled={refreshing}
+              className="gap-1.5 text-xs"
+              title="Refresh topic from server"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+            </Button>
             <Link to={topicUrl}>
               <Button variant="outline" size="sm" className="gap-1.5 text-xs">
                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -599,7 +648,24 @@ export const SubchapterPage: React.FC = () => {
         subtitle={subchapter.description || ''}
         icon={<BookOpen className="h-6 w-6 text-primary" />}
       >
-        <div className="flex items-center gap-2 no-print">
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          <ShareLinkButton
+            path={`/subjects/${subjectSlug}/${chapterSlug}/${subchapter.slug}`}
+            title={subchapter.name}
+            showLabel
+            showShare
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void refetch()}
+            disabled={refreshing}
+            className="gap-1.5 text-xs"
+            title="Refresh topic from server"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+          </Button>
           <Button
             variant="outline"
             size="sm"

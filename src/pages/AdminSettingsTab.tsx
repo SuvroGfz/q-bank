@@ -12,42 +12,18 @@ import {
   ExternalLink,
   BookOpen,
   Sparkles,
+  Download,
 } from 'lucide-react';
+import {
+  QBANK_MCP_READ_TOOL_COUNT,
+  QBANK_MCP_SKILL_MARKDOWN,
+  QBANK_MCP_TOOL_COUNT,
+  QBANK_MCP_WRITE_TOOL_COUNT,
+} from '@qbank/shared';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-
-// Inline skill text — used as clipboard fallback when the file can't be fetched
-const SKILL_TEXT = `# QBank MCP Skill — AI Agent Instructions
-
-You are connected to **QBank**, an academic Question Bank for HSC students in Bangladesh.
-
-## Data Model
-Subject → Chapter → Subchapter/Topic → (Theory, Formulas, Questions, Artboard)
-
-## 32 MCP Tools
-Read: list_subjects, get_subject, list_chapters, get_chapter, list_subchapters, get_subchapter_detail, get_stats, search_content, get_artboard, get_theory_artboard
-Write: create/update/delete for subjects, chapters, subchapters, questions, formulas, theory + bulk_create_questions, set_artboard, remove_artboard, set_theory_artboard, remove_theory_artboard
-
-## LaTeX Rules
-- Inline: $...$  Display: $$...$$
-- Use \\dfrac not \\frac. Vectors: $\\vec{v}_{AB}$. Greek: $\\alpha$, $\\theta$
-- Units: $30\\ \\text{km/h}$. Degrees: $90^\\circ$
-- EVERY LaTeX expression must be wrapped in $ delimiters
-
-## Language: Bangla (বাংলা) for all content and tags
-
-## Questions: question_text + answer_text + solution_text (step-by-step with LaTeX) + difficulty (easy/medium/hard) + tags
-
-## Formulas: name (Bangla), latex (pure, no $ wrapper), description
-
-## Artboards (Excalidraw JSON via set_artboard)
-Elements: rectangle, ellipse, diamond, arrow, line, text
-Props: id, x, y, width, height, strokeColor, fontSize, fontFamily (2=normal)
-Arrows: width=horizontal, height=vertical (negative=up/left)
-
-Full docs: see docs/QBANK_MCP_SKILL.md in the repo.`;
 
 
 interface ApiKeyInfo {
@@ -186,9 +162,21 @@ export const AdminSettingsTab: React.FC = () => {
 }`;
 
   const copySkill = async () => {
-    await navigator.clipboard.writeText(SKILL_TEXT);
+    await navigator.clipboard.writeText(QBANK_MCP_SKILL_MARKDOWN);
     setSkillCopied(true);
     setTimeout(() => setSkillCopied(false), 2000);
+  };
+
+  const downloadSkill = () => {
+    const blob = new Blob([QBANK_MCP_SKILL_MARKDOWN], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'SKILL.md';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -259,7 +247,7 @@ export const AdminSettingsTab: React.FC = () => {
 
           <p className="text-sm text-muted-foreground">
             Install this skill in your AI agent so it knows how to use QBank properly —
-            data model, 32 tools, LaTeX formatting, Bangla content rules, artboard diagrams.
+            data model, {QBANK_MCP_TOOL_COUNT} tools, LaTeX &amp; Bangla rules, question/solution/theory artboards, access control, and cache eviction.
           </p>
 
           <div className="flex flex-wrap gap-2">
@@ -271,6 +259,15 @@ export const AdminSettingsTab: React.FC = () => {
             >
               {skillCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {skillCopied ? 'Copied!' : 'Copy Skill to Clipboard'}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={downloadSkill}
+              className="gap-1.5 text-xs"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download SKILL.md
             </Button>
             <Button
               size="sm"
@@ -288,23 +285,24 @@ export const AdminSettingsTab: React.FC = () => {
               <div className="prose prose-sm dark:prose-invert max-w-none text-xs">
                 <h4 className="text-sm font-bold">QBank MCP Skill — AI Agent Instructions</h4>
                 <p className="text-muted-foreground">
-                  This skill teaches AI agents the QBank data model (Subjects → Chapters → Topics → Questions/Theory/Formulas/Artboards),
-                  all 32 MCP tools, LaTeX formatting rules (vectors, subscripts, Greek letters, units),
-                  Bangla content guidelines, and Excalidraw artboard diagram creation.
+                  This installable <code>SKILL.md</code> teaches AI agents the QBank data model
+                  (Subjects → Chapters → Topics → Questions/Theory/Formulas/Artboards),
+                  all {QBANK_MCP_TOOL_COUNT} MCP tools, auth via <code>Authorization: Bearer</code> or <code>X-API-Key</code>,
+                  LaTeX &amp; Bangla rules, question/solution/theory Excalidraw diagrams, and per-subject access control.
                 </p>
                 <h5 className="text-xs font-semibold mt-3">Key topics covered:</h5>
                 <ul className="text-xs text-muted-foreground space-y-0.5">
-                  <li>✅ Data model &amp; relationships</li>
-                  <li>✅ 9 read tools + 20 write tools</li>
+                  <li>✅ Data model &amp; access control (<code>public</code> / <code>restricted</code>)</li>
+                  <li>✅ {QBANK_MCP_READ_TOOL_COUNT} read tools + {QBANK_MCP_WRITE_TOOL_COUNT} write tools</li>
+                  <li>✅ Question, Solution &amp; Theory Excalidraw artboard JSON</li>
                   <li>✅ LaTeX formatting: <code>{'$\\vec{v}_{BA}$'}</code>, <code>{'$\\dfrac{}{}$'}</code>, <code>{'$\\alpha$'}</code></li>
-                  <li>✅ Bangla content &amp; tag rules</li>
-                  <li>✅ Step-by-step solution formatting</li>
-                  <li>✅ Excalidraw artboard JSON (shapes, arrows, text labels)</li>
-                  <li>✅ Workflow examples</li>
+                  <li>✅ Bangla content, tags &amp; step-by-step solution rules</li>
+                  <li>✅ Shareable URL patterns &amp; automatic cache invalidation</li>
+                  <li>✅ End-to-end authoring &amp; access workflows</li>
                 </ul>
-                <p className="text-xs text-muted-foreground mt-3 italic">
-                  Copy the full skill and paste it as a system prompt or custom instruction for your AI agent.
-                </p>
+                <pre className="mt-3 rounded-md border border-border bg-muted/30 p-3 text-[11px] font-mono whitespace-pre-wrap overflow-x-auto">
+                  {QBANK_MCP_SKILL_MARKDOWN}
+                </pre>
               </div>
             </div>
           )}

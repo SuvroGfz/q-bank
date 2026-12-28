@@ -16,6 +16,7 @@ import {
   Lightbulb,
   Calculator,
   FileQuestion,
+  RefreshCw,
 } from 'lucide-react-native';
 import { useTheme } from '../../../../src/contexts/ThemeContext';
 import { useAsync } from '../../../../src/hooks/useAsync';
@@ -23,6 +24,7 @@ import { qbankApi } from '../../../../src/lib/supabase';
 import { Card } from '../../../../src/components/ui/Card';
 import { LoadingView } from '../../../../src/components/ui/LoadingView';
 import { EmptyState } from '../../../../src/components/ui/EmptyState';
+import { ShareLinkActions } from '../../../../src/components/common/ShareLinkActions';
 
 export default function ChapterDetailScreen() {
   const { subjectId, chapterId } = useLocalSearchParams<{
@@ -102,8 +104,30 @@ export default function ChapterDetailScreen() {
       }
     >
       <Card>
-        <Text style={[styles.breadcrumb, { color: colors.primary }]}>{subject.name}</Text>
-        <Text style={[styles.title, { color: colors.foreground }]}>{chapter.name}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.breadcrumb, { color: colors.primary }]}>{subject.name}</Text>
+            <Text style={[styles.title, { color: colors.foreground }]}>{chapter.name}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <ShareLinkActions
+              path={`/subjects/${subject.slug}/${chapter.slug}`}
+              label={chapter.name}
+              size={15}
+            />
+            <TouchableOpacity
+              onPress={async () => {
+                await Promise.all([refetchChapter(), refetchSubs()]);
+              }}
+              disabled={refreshing}
+              hitSlop={8}
+              style={{ padding: 4 }}
+              accessibilityLabel="Refresh chapter"
+            >
+              <RefreshCw size={15} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
         {chapter.description ? (
           <Text style={[styles.desc, { color: colors.mutedForeground }]}>
             {chapter.description}
@@ -198,7 +222,14 @@ export default function ChapterDetailScreen() {
                       </View>
                     </View>
                   </View>
-                  <ChevronRight size={20} color={colors.mutedForeground} />
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <ShareLinkActions
+                      path={`/subjects/${sc.subjectSlug}/${sc.chapterSlug}/${sc.slug}`}
+                      label={sc.name}
+                      size={14}
+                    />
+                    <ChevronRight size={18} color={colors.mutedForeground} />
+                  </View>
                 </View>
               </Card>
             </TouchableOpacity>

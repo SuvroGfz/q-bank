@@ -8,7 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Layers, ChevronRight, Lock, Globe } from 'lucide-react-native';
+import { Layers, ChevronRight, Lock, Globe, RefreshCw } from 'lucide-react-native';
 import { getSubjectColor } from '@qbank/shared';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/contexts/ThemeContext';
@@ -17,6 +17,7 @@ import { qbankApi } from '../../src/lib/supabase';
 import { Card } from '../../src/components/ui/Card';
 import { LoadingView } from '../../src/components/ui/LoadingView';
 import { EmptyState } from '../../src/components/ui/EmptyState';
+import { ShareLinkActions } from '../../src/components/common/ShareLinkActions';
 
 export default function SubjectsScreen() {
   const { isAdmin } = useAuth();
@@ -42,9 +43,26 @@ export default function SubjectsScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={refetch} tintColor={colors.primary} />
       }
     >
-      <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-        Browse all academic subjects and explore curated chapters and questions.
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <Text style={[styles.subtitle, { color: colors.mutedForeground, flex: 1 }]}>
+          Browse all academic subjects and explore curated chapters and questions.
+        </Text>
+        <TouchableOpacity
+          onPress={refetch}
+          disabled={refreshing}
+          hitSlop={8}
+          style={{
+            padding: 8,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+          }}
+          accessibilityLabel="Refresh subjects"
+        >
+          <RefreshCw size={15} color={colors.primary} />
+        </TouchableOpacity>
+      </View>
 
       {(subjects || []).length > 0 ? (
         <View style={styles.list}>
@@ -117,7 +135,14 @@ export default function SubjectsScreen() {
                         ) : null}
                       </View>
                     </View>
-                    <ChevronRight size={20} color={colors.mutedForeground} />
+                    <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                      <ShareLinkActions
+                        path={`/subjects/${subject.slug}`}
+                        label={subject.name}
+                        size={15}
+                      />
+                      <ChevronRight size={18} color={colors.mutedForeground} />
+                    </View>
                   </View>
                 </Card>
               </TouchableOpacity>

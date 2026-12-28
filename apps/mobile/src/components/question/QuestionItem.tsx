@@ -18,6 +18,7 @@ import { DifficultyBadge } from '../common/DifficultyBadge';
 import { MathText } from '../common/MathText';
 import { ArtboardThumbnail } from '../artboard/ArtboardThumbnail';
 import { ArtboardModal } from '../artboard/ArtboardModal';
+import { buildShareUrl } from '../../lib/links';
 
 interface QuestionItemProps {
   question: QuestionRow;
@@ -40,10 +41,11 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
   const [showSolution, setShowSolution] = useState(false);
   const [copied, setCopied] = useState(false);
   const [artboardOpen, setArtboardOpen] = useState(false);
+  const [solutionArtboardOpen, setSolutionArtboardOpen] = useState(false);
 
-  const webBase = process.env.EXPO_PUBLIC_WEB_URL || 'https://qbank.vercel.app';
+  const hasSolution = Boolean(question.solution_text || question.solution_artboard_data);
   const questionPath = `/subjects/${subjectSlug}/${chapterSlug}/${subchapterSlug}/q/${question.order}`;
-  const shareUrl = `${webBase}${questionPath}`;
+  const shareUrl = buildShareUrl(questionPath);
 
   const handleCopy = async () => {
     await Clipboard.setStringAsync(shareUrl);
@@ -143,7 +145,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
       ) : null}
 
       {/* Answer / Solution toggles */}
-      {(question.answer_text || question.solution_text) ? (
+      {(question.answer_text || hasSolution) ? (
         <View style={[styles.toggleBar, { borderTopColor: colors.border }]}>
           {question.answer_text ? (
             <TouchableOpacity
@@ -173,7 +175,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
             </TouchableOpacity>
           ) : null}
 
-          {question.solution_text ? (
+          {hasSolution ? (
             <TouchableOpacity
               onPress={() => setShowSolution((v) => !v)}
               activeOpacity={0.8}
@@ -221,7 +223,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
       ) : null}
 
       {/* Expanded Solution */}
-      {showSolution && question.solution_text ? (
+      {showSolution && hasSolution ? (
         <View
           style={[
             styles.panel,
@@ -234,7 +236,23 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
           <Text style={[styles.panelLabel, { color: colors.warningText }]}>
             Step-by-Step Solution
           </Text>
-          <MathText>{question.solution_text}</MathText>
+          {question.solution_text ? (
+            <MathText>{question.solution_text}</MathText>
+          ) : null}
+          {question.solution_artboard_data ? (
+            <View style={styles.artboardWrap}>
+              <ArtboardThumbnail
+                data={question.solution_artboard_data}
+                onPress={() => setSolutionArtboardOpen(true)}
+              />
+              <ArtboardModal
+                visible={solutionArtboardOpen}
+                onClose={() => setSolutionArtboardOpen(false)}
+                data={question.solution_artboard_data}
+                title={`Q${question.order} — Solution Diagram`}
+              />
+            </View>
+          ) : null}
         </View>
       ) : null}
     </Card>

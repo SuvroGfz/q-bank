@@ -9,13 +9,14 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, HelpCircle, BookOpen } from 'lucide-react-native';
+import { ChevronRight, HelpCircle, BookOpen, RefreshCw } from 'lucide-react-native';
 import { useTheme } from '../../../src/contexts/ThemeContext';
 import { useAsync } from '../../../src/hooks/useAsync';
 import { qbankApi } from '../../../src/lib/supabase';
 import { Card } from '../../../src/components/ui/Card';
 import { LoadingView } from '../../../src/components/ui/LoadingView';
 import { EmptyState } from '../../../src/components/ui/EmptyState';
+import { ShareLinkActions } from '../../../src/components/common/ShareLinkActions';
 
 export default function SubjectDetailScreen() {
   const { subjectId } = useLocalSearchParams<{ subjectId: string }>();
@@ -93,6 +94,20 @@ export default function SubjectDetailScreen() {
               {subject.description}
             </Text>
           ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
+            <ShareLinkActions path={`/subjects/${subject.slug}`} label={subject.name} size={15} />
+            <TouchableOpacity
+              onPress={async () => {
+                await Promise.all([refetchSubject(), refetchChapters()]);
+              }}
+              disabled={refreshing}
+              hitSlop={8}
+              style={{ padding: 4 }}
+              accessibilityLabel="Refresh subject"
+            >
+              <RefreshCw size={15} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
         </View>
       </Card>
 
@@ -127,7 +142,14 @@ export default function SubjectDetailScreen() {
                       {ch.subchapterCount} {ch.subchapterCount === 1 ? 'Topic' : 'Topics'}
                     </Text>
                   </View>
-                  <ChevronRight size={20} color={colors.mutedForeground} />
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <ShareLinkActions
+                      path={`/subjects/${subject.slug}/${ch.slug}`}
+                      label={ch.name}
+                      size={14}
+                    />
+                    <ChevronRight size={18} color={colors.mutedForeground} />
+                  </View>
                 </View>
               </Card>
             </TouchableOpacity>

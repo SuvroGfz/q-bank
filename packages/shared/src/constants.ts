@@ -9,6 +9,8 @@ export const ADMIN_EMAILS: readonly string[] = [
 export const GOOGLE_WEB_CLIENT_ID =
   '657973841313-ae68i5ev1msl7kh9dlhg3r9mu37cav5p.apps.googleusercontent.com';
 
+export const QBANK_DEFAULT_WEB_URL = 'https://qbank-neon.vercel.app';
+
 export function isAdminEmail(email?: string | null): boolean {
   return !!email && ADMIN_EMAILS.includes(email);
 }

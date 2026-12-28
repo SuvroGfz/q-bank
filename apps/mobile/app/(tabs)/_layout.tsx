@@ -7,6 +7,9 @@ import { useTheme } from '../../src/contexts/ThemeContext';
 export default function TabsLayout() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // Keep extra bottom clearance above Android's 3-button / transient nav bar so
+  // the active tab indicator/label never overlaps the system navigation bar.
+  const bottomPad = insets.bottom > 0 ? insets.bottom + 14 : 14;
 
   return (
     <Tabs
@@ -17,10 +20,19 @@ export default function TabsLayout() {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 62 + insets.bottom,
-          paddingBottom: 8 + insets.bottom,
+          height: 62 + bottomPad,
+          paddingBottom: bottomPad,
           paddingTop: 8,
           paddingHorizontal: Math.max(insets.left, insets.right),
+        },
+        tabBarItemStyle: {
+          paddingVertical: 2,
+          marginBottom: 2,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontFamily: 'Inter_600SemiBold',
+          marginTop: 2,
         },
         headerStyle: {
           backgroundColor: colors.card,

@@ -8,10 +8,12 @@ import {
   FileQuestion,
   Lightbulb,
   Calculator,
+  RefreshCw,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { PageShell, PageHeader } from '../components/ui/PageShell';
 import { Breadcrumb } from '../components/common/Breadcrumb';
+import { ShareLinkButton } from '../components/common/ShareLinkButton';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent } from '../components/ui/Card';
@@ -61,6 +63,11 @@ const SubchapterCard: React.FC<{ sc: SubchapterMeta; index: number }> = ({ sc, i
             {sc.questionCount} {sc.questionCount === 1 ? 'Q' : 'Qs'}
           </span>
 
+          <ShareLinkButton
+            path={`/subjects/${sc.subjectSlug}/${sc.chapterSlug}/${sc.slug}`}
+            title={sc.name}
+          />
+
           <div className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
             <ChevronRight className="h-5 w-5 group-hover:translate-x-0.5 transition-transform" />
           </div>
@@ -76,23 +83,28 @@ export const ChapterPage: React.FC = () => {
     chapterId: string;
   }>();
 
-  const { data: chapterData, loading: loadingChapter } = useAsync(
-    () =>
+  const { data: chapterData, loading: loadingChapter, refreshing: refreshingChapter, refetch: refetchChapter } = useAsync(
+    (opts) =>
       subjectId && chapterId
-        ? getChapterBySlug(subjectId, chapterId)
+        ? getChapterBySlug(subjectId, chapterId, opts)
         : Promise.resolve(null),
     [subjectId, chapterId],
     subjectId && chapterId ? `chapter:${subjectId}/${chapterId}` : null
   );
 
-  const { data: subchapters, loading: loadingSubs } = useAsync(
-    () =>
+  const { data: subchapters, loading: loadingSubs, refreshing: refreshingSubs, refetch: refetchSubs } = useAsync(
+    (opts) =>
       subjectId && chapterId
-        ? getSubchaptersForChapter(subjectId, chapterId)
+        ? getSubchaptersForChapter(subjectId, chapterId, opts)
         : Promise.resolve([]),
     [subjectId, chapterId],
     subjectId && chapterId ? `subchapters:${subjectId}/${chapterId}` : null
   );
+
+  const isRefreshing = refreshingChapter || refreshingSubs;
+  const handleRefresh = () => {
+    void Promise.all([refetchChapter(), refetchSubs()]);
+  };
 
   useEffect(() => {
     if (chapterData) {
@@ -171,6 +183,23 @@ export const ChapterPage: React.FC = () => {
             <BookOpen className="h-3 w-3" />
             {(subchapters || []).length} Topics
           </span>
+          <ShareLinkButton
+            path={`/subjects/${subject.slug}/${chapter.slug}`}
+            title={chapter.name}
+            showLabel
+            showShare
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="gap-1.5 text-xs"
+            title="Refresh chapter from server"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
+          </Button>
           <Link to={`/subjects/${subject.slug}`}>
             <Button variant="outline" size="sm" className="gap-1.5 text-xs">
               <ArrowLeft className="h-3.5 w-3.5" />

@@ -44,25 +44,35 @@ export const AdminInsightsTab: React.FC = () => {
         subjectsRes,
         chaptersRes,
         subchaptersRes,
-        questionsRes,
       ] = await Promise.all([
         supabase.from('profiles').select('id, role, status'),
         supabase.from('subjects').select('*', { count: 'exact', head: true }),
         supabase.from('chapters').select('*', { count: 'exact', head: true }),
         supabase.from('subchapters').select('*', { count: 'exact', head: true }),
-        supabase.from('questions').select('difficulty, artboard_data'),
       ]);
 
       setProfiles((profilesRes.data as ProfileSummary[]) || []);
 
-      const qRows =
-        (questionsRes.data as Array<{ difficulty: string; artboard_data: unknown }>) || [];
+      const qWithSolRes = await supabase
+        .from('questions')
+        .select('difficulty, artboard_data, solution_artboard_data');
+
+      const qRows = (qWithSolRes.error
+        ? ((await supabase.from('questions').select('difficulty, artboard_data')).data || [])
+        : qWithSolRes.data || []) as Array<{
+        difficulty: string;
+        artboard_data: unknown;
+        solution_artboard_data?: unknown;
+      }>;
+
       setContent({
         subjects: subjectsRes.count || 0,
         chapters: chaptersRes.count || 0,
         subchapters: subchaptersRes.count || 0,
         questions: qRows.length,
-        artboards: qRows.filter((q) => q.artboard_data !== null).length,
+        artboards: qRows.filter(
+          (q) => q.artboard_data !== null || (q.solution_artboard_data ?? null) !== null
+        ).length,
         easy: qRows.filter((q) => q.difficulty === 'easy').length,
         medium: qRows.filter((q) => q.difficulty === 'medium').length,
         hard: qRows.filter((q) => q.difficulty === 'hard').length,

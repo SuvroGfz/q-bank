@@ -184,8 +184,8 @@ function buildPdfHtml(detail: SubchapterDetail, opts: ExportPdfOptions): string 
                     : ''
                 }
                 ${
-                  opts.includeSolutions && q.solution_text
-                    ? `<div class="solution"><strong>Solution:</strong><div class="math-content">${escapeHtml(normalizeMathText(q.solution_text)).replace(/\n/g, '<br/>')}</div></div>`
+                  opts.includeSolutions && (q.solution_text || (opts.includeArtboards && q.solution_artboard_data))
+                    ? `<div class="solution"><strong>Solution:</strong>${q.solution_text ? `<div class="math-content">${escapeHtml(normalizeMathText(q.solution_text)).replace(/\n/g, '<br/>')}</div>` : ''}${opts.includeArtboards ? artboardToSvgString(q.solution_artboard_data ?? null) : ''}</div>`
                     : ''
                 }
               </div>`

@@ -19,12 +19,12 @@ export const getUserSubjectAccess = (userId: string, userEmail?: string | null) 
 
 export async function updateUserRole(userId: string, role: UserRole) {
   await rawAccess.updateUserRole(userId, role);
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'access' });
 }
 
 export async function updateUserStatus(userId: string, status: AccountStatus) {
   await rawAccess.updateUserStatus(userId, status);
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'access' });
 }
 
 export async function setSubjectAccessMode(
@@ -32,7 +32,7 @@ export async function setSubjectAccessMode(
   accessMode: SubjectAccessMode
 ) {
   const result = await rawAccess.setSubjectAccessMode(subjectId, accessMode);
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'all' });
   return result;
 }
 
@@ -42,16 +42,16 @@ export async function grantSubjectAccess(
   grantedBy?: string | null
 ) {
   const result = await rawAccess.grantSubjectAccess(subjectId, entries, grantedBy);
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'access' });
   return result;
 }
 
 export async function revokeSubjectAccess(subjectId: string, userEmail: string) {
   await rawAccess.revokeSubjectAccess(subjectId, userEmail);
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'access' });
 }
 
 export async function revokeAllSubjectAccess(subjectId: string) {
   await rawAccess.revokeAllSubjectAccess(subjectId);
-  void invalidateAllCaches();
+  await invalidateAllCaches({ scope: 'access' });
 }

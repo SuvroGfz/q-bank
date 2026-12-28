@@ -20,6 +20,8 @@ import {
   Lock,
   ChevronRight,
   BarChart3,
+  BookOpen,
+  Settings,
 } from 'lucide-react-native';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/contexts/ThemeContext';
@@ -89,7 +91,7 @@ export default function ProfileScreen() {
             </Text>
           </View>
           <Text style={[styles.noticeBody, { color: colors.mutedForeground }]}>
-            Manage users, roles, account status, and per-subject student access right from mobile.
+            Manage users, roles, account status, subject access, content, and MCP API keys right from mobile.
           </Text>
 
           <View style={{ gap: 8, marginTop: 4 }}>
@@ -139,6 +141,40 @@ export default function ProfileScreen() {
                 <Lock size={16} color="#10B981" />
                 <Text style={[styles.adminNavText, { color: colors.foreground }]}>
                   Subject Access Control
+                </Text>
+              </View>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => router.push('/admin/content' as never)}
+              activeOpacity={0.8}
+              style={[
+                styles.adminNavRow,
+                { borderColor: colors.border, backgroundColor: colors.background },
+              ]}
+            >
+              <View style={styles.adminNavLeft}>
+                <BookOpen size={16} color="#3B82F6" />
+                <Text style={[styles.adminNavText, { color: colors.foreground }]}>
+                  Manage Content
+                </Text>
+              </View>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => router.push('/admin/settings' as never)}
+              activeOpacity={0.8}
+              style={[
+                styles.adminNavRow,
+                { borderColor: colors.border, backgroundColor: colors.background },
+              ]}
+            >
+              <View style={styles.adminNavLeft}>
+                <Settings size={16} color={colors.primary} />
+                <Text style={[styles.adminNavText, { color: colors.foreground }]}>
+                  MCP Settings &amp; API Keys
                 </Text>
               </View>
               <ChevronRight size={16} color={colors.mutedForeground} />
