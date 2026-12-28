@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, Animated, StyleSheet } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Card } from './Card';
@@ -10,6 +10,7 @@ interface StatCardProps {
   subtext?: string;
   icon: LucideIcon;
   tone?: 'primary' | 'secondary' | 'accent';
+  loading?: boolean;
 }
 
 export const StatCard: React.FC<StatCardProps> = ({
@@ -18,8 +19,22 @@ export const StatCard: React.FC<StatCardProps> = ({
   subtext,
   icon: Icon,
   tone = 'primary',
+  loading = false,
 }) => {
   const { colors } = useTheme();
+  const pulse = useRef(new Animated.Value(0.5)).current;
+
+  useEffect(() => {
+    if (!loading) return;
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.45, duration: 650, useNativeDriver: true }),
+      ])
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [loading, pulse]);
 
   const iconColor =
     tone === 'secondary'
@@ -38,12 +53,33 @@ export const StatCard: React.FC<StatCardProps> = ({
       <View style={styles.row}>
         <View style={styles.textWrap}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>{label}</Text>
-          <Text style={[styles.value, { color: colors.foreground }]}>{value}</Text>
-          {subtext ? (
-            <Text style={[styles.subtext, { color: colors.mutedForeground }]} numberOfLines={1}>
-              {subtext}
-            </Text>
-          ) : null}
+          {loading ? (
+            <>
+              <Animated.View
+                style={[
+                  styles.valueSkeleton,
+                  { backgroundColor: colors.muted, opacity: pulse },
+                ]}
+              />
+              {subtext !== undefined ? (
+                <Animated.View
+                  style={[
+                    styles.subSkeleton,
+                    { backgroundColor: colors.muted, opacity: pulse },
+                  ]}
+                />
+              ) : null}
+            </>
+          ) : (
+            <>
+              <Text style={[styles.value, { color: colors.foreground }]}>{value}</Text>
+              {subtext ? (
+                <Text style={[styles.subtext, { color: colors.mutedForeground }]} numberOfLines={1}>
+                  {subtext}
+                </Text>
+              ) : null}
+            </>
+          )}
         </View>
         <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
           <Icon size={22} color={iconColor} />
@@ -80,6 +116,18 @@ const styles = StyleSheet.create({
   subtext: {
     fontSize: 12,
     marginTop: 2,
+  },
+  valueSkeleton: {
+    height: 28,
+    width: 64,
+    borderRadius: 6,
+    marginTop: 4,
+  },
+  subSkeleton: {
+    height: 12,
+    width: 112,
+    borderRadius: 4,
+    marginTop: 6,
   },
   iconBox: {
     width: 44,

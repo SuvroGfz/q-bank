@@ -119,6 +119,7 @@ export const AdminInsightsTab: React.FC = () => {
           icon={Users}
           subtext={`${userCounts.admins} admin${userCounts.admins !== 1 ? 's' : ''}`}
           color="primary"
+          loading={loading}
         />
         <StatCard
           label="Active Users"
@@ -126,6 +127,7 @@ export const AdminInsightsTab: React.FC = () => {
           icon={UserCheck}
           subtext="With active access"
           color="accent"
+          loading={loading}
         />
         <StatCard
           label="Disabled Users"
@@ -133,6 +135,7 @@ export const AdminInsightsTab: React.FC = () => {
           icon={UserX}
           subtext="Blocked accounts"
           color="secondary"
+          loading={loading}
         />
         <StatCard
           label="Total Questions"
@@ -140,11 +143,35 @@ export const AdminInsightsTab: React.FC = () => {
           icon={FileQuestion}
           subtext={`${content?.artboards || 0} with artboards`}
           color="primary"
+          loading={loading}
         />
       </div>
 
       {/* Content Breakdown Card */}
-      {content && (
+      {loading ? (
+        <Card aria-busy="true">
+          <CardContent className="p-5 pt-5 space-y-4 animate-pulse">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="h-4 w-36 rounded bg-muted" />
+              <div className="flex items-center gap-3">
+                <div className="h-3.5 w-16 rounded bg-muted/70" />
+                <div className="h-3.5 w-16 rounded bg-muted/70" />
+                <div className="h-3.5 w-14 rounded bg-muted/70" />
+                <div className="h-3.5 w-18 rounded bg-muted/70" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="h-2.5 w-full rounded-full bg-muted" />
+              <div className="flex items-center gap-4">
+                <div className="h-3 w-16 rounded bg-muted/70" />
+                <div className="h-3 w-20 rounded bg-muted/70" />
+                <div className="h-3 w-16 rounded bg-muted/70" />
+              </div>
+            </div>
+            <span className="sr-only">Loading content breakdown</span>
+          </CardContent>
+        </Card>
+      ) : content && (
         <Card>
           <CardContent className="p-5 pt-5 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">

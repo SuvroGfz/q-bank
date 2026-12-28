@@ -70,6 +70,7 @@ const ProtectedRoutes: React.FC = () => {
         <Route path="/subjects/:subjectId/:chapterId/:subchapterId/q/:questionOrder" element={<SubchapterPage />} />
         <Route path="/q/:shortId" element={<QuestionRedirect />} />
         <Route path="/admin" element={<AdminPage />} />
+        <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="/404" element={<NotFoundPage />} />
         <Route path="*" element={<Navigate to="/404" replace />} />
       </Routes>

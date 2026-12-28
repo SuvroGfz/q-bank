@@ -106,6 +106,7 @@ export const HomePage: React.FC = () => {
           icon={Layers}
           subtext="Academic subjects"
           color="primary"
+          loading={loadingStats || refreshingStats}
         />
         <StatCard
           label="Curated Chapters"
@@ -113,6 +114,7 @@ export const HomePage: React.FC = () => {
           icon={BookOpen}
           subtext="Covering core syllabus topics"
           color="accent"
+          loading={loadingStats || refreshingStats}
         />
         <StatCard
           label="Step-by-Step Questions"
@@ -120,6 +122,7 @@ export const HomePage: React.FC = () => {
           icon={CheckCircle2}
           subtext="With KaTeX LaTeX equations"
           color="secondary"
+          loading={loadingStats || refreshingStats}
         />
       </div>
 

@@ -118,6 +118,7 @@ export default function HomeScreen() {
           subtext="Academic subjects"
           icon={Layers}
           tone="primary"
+          loading={loadingStats || refreshingStats}
         />
         <StatCard
           label="Curated Chapters"
@@ -125,6 +126,7 @@ export default function HomeScreen() {
           subtext="Covering core syllabus topics"
           icon={BookOpen}
           tone="accent"
+          loading={loadingStats || refreshingStats}
         />
         <StatCard
           label="Step-by-Step Questions"
@@ -132,6 +134,7 @@ export default function HomeScreen() {
           subtext="With KaTeX LaTeX equations"
           icon={CheckCircle2}
           tone="secondary"
+          loading={loadingStats || refreshingStats}
         />
       </View>
 

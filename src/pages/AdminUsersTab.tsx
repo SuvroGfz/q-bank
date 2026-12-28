@@ -562,6 +562,7 @@ export const AdminUsersTab: React.FC = () => {
           icon={Users}
           subtext="Registered accounts"
           color="primary"
+          loading={loading}
         />
         <StatCard
           label="Active Users"
@@ -569,6 +570,7 @@ export const AdminUsersTab: React.FC = () => {
           icon={UserCheck}
           subtext="Allowed access"
           color="accent"
+          loading={loading}
         />
         <StatCard
           label="Disabled Users"
@@ -576,6 +578,7 @@ export const AdminUsersTab: React.FC = () => {
           icon={UserX}
           subtext="Blocked from access"
           color="secondary"
+          loading={loading}
         />
         <StatCard
           label="Admins"
@@ -583,6 +586,7 @@ export const AdminUsersTab: React.FC = () => {
           icon={Shield}
           subtext="Full management"
           color="primary"
+          loading={loading}
         />
       </div>
 

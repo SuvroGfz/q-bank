@@ -39,8 +39,9 @@ export const PrivacyPolicyPage: React.FC = () => {
         <section className="rounded-xl border border-border bg-card p-6 space-y-4 text-sm leading-relaxed text-foreground/90">
           <h2 className="text-base font-bold text-foreground">1. Information We Collect</h2>
           <p>
-            When you sign in to QBank (using Google Sign-In or email/password), we store only the
-            basic account details needed to authenticate you and manage course access:
+            When you sign in to QBank using Google Sign-In (or email/password for authorized and
+            reviewer accounts on the Android app), we store only the basic account details needed
+            to authenticate you and manage course access:
           </p>
           <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
             <li>Email address</li>
@@ -71,7 +72,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
             <li><strong>Supabase</strong> — Authentication and PostgreSQL database storage with Row Level Security (RLS)</li>
             <li><strong>Vercel</strong> — Web application and API hosting</li>
-            <li><strong>Google OAuth</strong> — Optional single sign-on authentication</li>
+            <li><strong>Google OAuth</strong> — Primary single sign-on authentication (creates your account automatically on first sign-in)</li>
           </ul>
         </section>
 
