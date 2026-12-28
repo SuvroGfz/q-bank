@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   ScrollView,
   Linking,
   Switch,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -22,20 +23,83 @@ import {
   BarChart3,
   BookOpen,
   Settings,
+  ShieldCheck,
+  Trash2,
 } from 'lucide-react-native';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/contexts/ThemeContext';
+import { getWebBaseUrl } from '../../src/lib/links';
+import { clearMobileCache } from '../../src/hooks/useAsync';
 import { Card } from '../../src/components/ui/Card';
 
 export default function ProfileScreen() {
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, session, isAdmin, signOut } = useAuth();
   const { isDark, colors, toggleTheme } = useTheme();
   const router = useRouter();
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const displayName = user?.user_metadata?.full_name || user?.email || 'Student';
   const avatarUrl = user?.user_metadata?.avatar_url;
   const initials = displayName[0]?.toUpperCase() || 'Q';
-  const webUrl = process.env.EXPO_PUBLIC_WEB_URL || 'https://qbank-neon.vercel.app';
+  const webUrl = getWebBaseUrl();
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete Account',
+      'Permanently delete your QBank account, profile, subject access grants, and API keys? This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Final Confirmation',
+              `Confirm permanent deletion of ${user?.email || 'your account'}?`,
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete Forever',
+                  style: 'destructive',
+                  onPress: async () => {
+                    if (!session?.access_token) {
+                      Alert.alert('Error', 'Please sign in again before deleting your account.');
+                      return;
+                    }
+                    setDeletingAccount(true);
+                    try {
+                      const res = await fetch(`${webUrl}/api/account`, {
+                        method: 'DELETE',
+                        headers: {
+                          Authorization: `Bearer ${session.access_token}`,
+                        },
+                      });
+                      const body = (await res.json().catch(() => ({}))) as { error?: string };
+                      if (!res.ok) {
+                        throw new Error(body.error || 'Failed to delete account');
+                      }
+                      clearMobileCache();
+                      await signOut().catch(() => {});
+                      Alert.alert('Account Deleted', 'Your account and data have been removed.');
+                    } catch (err) {
+                      Alert.alert(
+                        'Delete Failed',
+                        err instanceof Error
+                          ? err.message
+                          : `Unable to delete account right now. You can also use ${webUrl}/delete-account.`
+                      );
+                    } finally {
+                      setDeletingAccount(false);
+                    }
+                  },
+                },
+              ]
+            );
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <ScrollView
@@ -217,6 +281,48 @@ export default function ProfileScreen() {
             thumbColor="#FFFFFF"
           />
         </View>
+      </Card>
+
+      {/* Legal & Account */}
+      <Card style={{ gap: 8 }}>
+        <TouchableOpacity
+          onPress={() => Linking.openURL(`${webUrl}/privacy`)}
+          activeOpacity={0.8}
+          style={[
+            styles.adminNavRow,
+            { borderColor: colors.border, backgroundColor: colors.background },
+          ]}
+        >
+          <View style={styles.adminNavLeft}>
+            <ShieldCheck size={16} color={colors.primary} />
+            <Text style={[styles.adminNavText, { color: colors.foreground }]}>
+              Privacy Policy
+            </Text>
+          </View>
+          <ExternalLink size={15} color={colors.mutedForeground} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          disabled={deletingAccount}
+          onPress={handleDeleteAccount}
+          activeOpacity={0.8}
+          style={[
+            styles.adminNavRow,
+            {
+              borderColor: 'rgba(244, 63, 94, 0.35)',
+              backgroundColor: 'rgba(244, 63, 94, 0.06)',
+              opacity: deletingAccount ? 0.6 : 1,
+            },
+          ]}
+        >
+          <View style={styles.adminNavLeft}>
+            <Trash2 size={16} color={colors.destructive} />
+            <Text style={[styles.adminNavText, { color: colors.destructive }]}>
+              {deletingAccount ? 'Deleting Account…' : 'Delete Account'}
+            </Text>
+          </View>
+          <ChevronRight size={16} color={colors.destructive} />
+        </TouchableOpacity>
       </Card>
 
       {/* Sign Out */}

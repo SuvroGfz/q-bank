@@ -9,10 +9,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/contexts/ThemeContext';
+import { getWebBaseUrl } from '../../src/lib/links';
 import { Card } from '../../src/components/ui/Card';
 import { QBankLogo } from '../../src/components/common/QBankLogo';
 
@@ -108,13 +110,13 @@ export default function LoginScreen() {
               )}
             </TouchableOpacity>
 
-            {/* Temporary Email/Password form for Expo Go testing */}
+            {/* Email/Password sign-in form */}
             <TouchableOpacity
               onPress={() => setShowEmailForm((v) => !v)}
               style={styles.toggleEmailLink}
             >
               <Text style={[styles.toggleEmailText, { color: colors.primary }]}>
-                {showEmailForm ? 'Hide Email Sign-In' : 'Use Email & Password (Dev)'}
+                {showEmailForm ? 'Hide Email Sign-In' : 'Use Email & Password'}
               </Text>
             </TouchableOpacity>
 
@@ -173,9 +175,19 @@ export default function LoginScreen() {
             ) : null}
           </Card>
 
-          <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
-            For HSC students in Bangladesh 🇧🇩
-          </Text>
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
+              For HSC students in Bangladesh 🇧🇩
+            </Text>
+            <TouchableOpacity
+              onPress={() => Linking.openURL(`${getWebBaseUrl()}/privacy`)}
+              hitSlop={8}
+            >
+              <Text style={[styles.toggleEmailText, { color: colors.primary, textDecorationLine: 'underline' }]}>
+                Privacy Policy
+              </Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -2,7 +2,7 @@
   "expo": {
     "name": "QBank",
     "slug": "qbank",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "qbank",
@@ -13,14 +13,17 @@
     },
     "android": {
       "package": "com.qbank.app",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#0D9488",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -37,7 +40,8 @@
           "backgroundColor": "#F8FAFC"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "./plugins/withStickyNavBar"
     ],
     "experiments": {
       "typedRoutes": true

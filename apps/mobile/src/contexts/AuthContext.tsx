@@ -205,14 +205,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (params.code) {
-      console.log('[QBank Auth] Exchanging PKCE code for session...');
+      if (__DEV__) console.log('[QBank Auth] Exchanging PKCE code for session...');
       const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(params.code);
       if (exchangeError) throw exchangeError;
       return;
     }
 
     if (params.access_token && params.refresh_token) {
-      console.log('[QBank Auth] Setting session from tokens...');
+      if (__DEV__) console.log('[QBank Auth] Setting session from tokens...');
       const { error: sessionError } = await supabase.auth.setSession({
         access_token: params.access_token,
         refresh_token: params.refresh_token,
@@ -226,7 +226,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = async () => {
     const redirectTo = getOAuthRedirectUri();
-    console.log('[QBank Auth] 1. redirectTo =', redirectTo);
+    if (__DEV__) console.log('[QBank Auth] 1. redirectTo =', redirectTo);
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -242,7 +242,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let handledByLinking = false;
     const linkingSub = Linking.addEventListener('url', async ({ url }) => {
       if (url.includes('auth/callback') || url.includes('code=') || url.includes('access_token=')) {
-        console.log('[QBank Auth] Deep link received:', url);
+        if (__DEV__) console.log('[QBank Auth] Deep link received');
         handledByLinking = true;
         try {
           WebBrowser.dismissBrowser();
@@ -258,9 +258,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     try {
-      console.log('[QBank Auth] 2. Opening auth session browser...');
+      if (__DEV__) console.log('[QBank Auth] 2. Opening auth session browser...');
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-      console.log('[QBank Auth] 3. Browser result type =', result.type);
+      if (__DEV__) console.log('[QBank Auth] 3. Browser result type =', result.type);
 
       if (handledByLinking) return;
 

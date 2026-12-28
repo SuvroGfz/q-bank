@@ -11,6 +11,8 @@ import { SubchapterPage } from './pages/SubchapterPage';
 import { QuestionRedirect } from './pages/QuestionRedirect';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminPage } from './pages/AdminPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
+import { DeleteAccountPage } from './pages/DeleteAccountPage';
 import LoaderGrid from './components/ui/LoaderGrid';
 import { ShieldAlert, LogOut } from 'lucide-react';
 import { Button } from './components/ui/Button';
@@ -79,7 +81,11 @@ export const App: React.FC = () => {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <ProtectedRoutes />
+        <Routes>
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/delete-account" element={<DeleteAccountPage />} />
+          <Route path="*" element={<ProtectedRoutes />} />
+        </Routes>
       </BrowserRouter>
     </AuthProvider>
   );

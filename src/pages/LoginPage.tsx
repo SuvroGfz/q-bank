@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { QBankLogo } from '../components/common/QBankLogo';
 import { useAuth } from '../contexts/AuthContext';
@@ -59,9 +60,20 @@ const LoginContent: React.FC = () => {
           )}
         </div>
 
-        <p className="text-xs text-muted-foreground">
-          For HSC students in Bangladesh 🇧🇩
-        </p>
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            For HSC students in Bangladesh 🇧🇩
+          </p>
+          <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
+            <Link to="/privacy" className="hover:text-primary underline transition-colors">
+              Privacy Policy
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/delete-account" className="hover:text-primary underline transition-colors">
+              Delete Account
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );
