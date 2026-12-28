@@ -12,7 +12,7 @@
       "bundleIdentifier": "com.qbank.app"
     },
     "android": {
-      "package": "com.qbank.app",
+      "package": "com.suvrogfz.qbank",
       "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#0D9488",
