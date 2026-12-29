@@ -262,7 +262,7 @@ export const HomePage: React.FC = () => {
                             {q.question_text}
                           </MathText>
                         </div>
-                        <div className="flex items-center gap-2 mt-1.5 text-[11px] text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-muted-foreground">
                           {q.subject_name && <span>{q.subject_name}</span>}
                           {q.chapter_name && (
                             <>

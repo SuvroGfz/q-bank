@@ -197,7 +197,7 @@ export const AdminSettingsTab: React.FC = () => {
           <div className="space-y-2">
             <label className="text-xs font-medium text-muted-foreground">Server URL</label>
             <div className="flex items-center gap-2">
-              <code className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono text-foreground break-all">
+              <code className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono text-foreground break-all">
                 {baseUrl}/api/mcp
               </code>
               <Button
@@ -321,7 +321,7 @@ export const AdminSettingsTab: React.FC = () => {
               This key will only be shown once. Copy it and store it safely.
             </p>
             <div className="flex items-center gap-2">
-              <code className="flex-1 rounded-lg border border-amber-500/30 bg-background px-3 py-2 text-sm font-mono break-all">
+              <code className="min-w-0 flex-1 rounded-lg border border-amber-500/30 bg-background px-3 py-2 text-sm font-mono break-all">
                 {showKey ? newRawKey : newRawKey.substring(0, 8) + '•'.repeat(36)}
               </code>
               <Button size="sm" variant="outline" onClick={() => setShowKey(!showKey)}>
@@ -413,7 +413,7 @@ export const AdminSettingsTab: React.FC = () => {
               {keys.map((k) => (
                 <div
                   key={k.id}
-                  className="flex items-center justify-between rounded-lg border border-border p-3 hover:bg-accent/50 transition-colors"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 hover:bg-accent/50 transition-colors"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -434,7 +434,7 @@ export const AdminSettingsTab: React.FC = () => {
                         ))}
                       </div>
                     </div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-3">
+                    <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
                       <code>{k.key_prefix}…</code>
                       <span>Created {new Date(k.created_at).toLocaleDateString()}</span>
                       {k.last_used_at && (

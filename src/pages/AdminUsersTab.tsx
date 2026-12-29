@@ -262,8 +262,8 @@ const UserDetailModal: React.FC<{
             {/* Role & Status Controls */}
             {!isSelf ? (
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1 basis-40">
                     <p className="text-sm font-semibold text-foreground">Role</p>
                     <p className="text-xs text-muted-foreground">
                       Admins can manage content, users, and MCP keys.
@@ -292,8 +292,8 @@ const UserDetailModal: React.FC<{
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 pt-3 border-t border-border">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
+                  <div className="min-w-0 flex-1 basis-40">
                     <p className="text-sm font-semibold text-foreground">Account Status</p>
                     <p className="text-xs text-muted-foreground">
                       {isDisabled
@@ -545,7 +545,7 @@ export const AdminUsersTab: React.FC = () => {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className={`fixed top-20 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white ${
+            className={`fixed top-20 right-4 z-50 max-w-[calc(100vw-2rem)] break-words px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white ${
               toast.type === 'success' ? 'bg-emerald-500' : 'bg-rose-500'
             }`}
           >
@@ -668,7 +668,7 @@ export const AdminUsersTab: React.FC = () => {
               No users match your current filter.
             </p>
           ) : (
-            <div className="grid gap-2">
+            <div className="grid grid-cols-1 gap-2">
               {filteredProfiles.map((u) => {
                 const isSelf = u.id === currentUser?.id;
                 const isDisabled = (u.status || 'active') === 'disabled';
@@ -685,10 +685,10 @@ export const AdminUsersTab: React.FC = () => {
                         : 'hover:border-primary/25'
                     }`}
                   >
-                    <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4">
                       {/* Left: clickable avatar + info */}
                       <div
-                        className="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer"
+                        className="flex items-center gap-3.5 min-w-0 flex-1 basis-64 cursor-pointer"
                         onClick={() => setSelectedUser(u)}
                       >
                         <img
@@ -728,7 +728,7 @@ export const AdminUsersTab: React.FC = () => {
 
                       {/* Right: date + segmented role + status toggle */}
                       <div
-                        className="flex items-center gap-2.5 flex-wrap shrink-0"
+                        className="flex max-w-full flex-wrap items-center gap-2.5"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <span className="text-xs text-muted-foreground hidden md:block">

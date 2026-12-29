@@ -74,7 +74,7 @@ const Field: React.FC<{
 const Toast: React.FC<{ message: string; type: 'success' | 'error'; onClose: () => void }> = ({
   message, type, onClose,
 }) => (
-  <div className={`fixed bottom-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2
+  <div className={`fixed bottom-4 right-4 z-50 max-w-[calc(100vw-2rem)] break-words px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2
     ${type === 'success' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
     {message}
     <button onClick={onClose} className="ml-2 hover:opacity-80 cursor-pointer"><X className="h-4 w-4" /></button>
@@ -412,22 +412,22 @@ export const AdminPage: React.FC = () => {
 
                     {chapters.map((ch) => (
                       <div key={ch.id} className="space-y-2">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <button
                             onClick={() => {
                               const next = expandedChapter === ch.id ? null : ch.id;
                               setExpandedChapter(next);
                               if (next) loadSubchapters(next);
                             }}
-                            className="flex items-center gap-2 text-left cursor-pointer"
+                            className="flex min-w-0 items-center gap-2 text-left cursor-pointer"
                           >
-                            {expandedChapter === ch.id ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                            <Layers className="h-3.5 w-3.5 text-primary" />
-                            <span className="text-sm font-medium text-foreground">{ch.name}</span>
-                            <span className="text-xs text-muted-foreground">/{ch.slug}</span>
+                            {expandedChapter === ch.id ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
+                            <Layers className="h-3.5 w-3.5 shrink-0 text-primary" />
+                            <span className="min-w-0 break-words text-sm font-medium text-foreground">{ch.name}</span>
+                            <span className="hidden sm:inline max-w-40 truncate text-xs text-muted-foreground">/{ch.slug}</span>
                           </button>
                           <Button size="sm" variant="ghost" onClick={() => handleDelete('chapters', ch.id, ch.name)}
-                            className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0">
+                            className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 shrink-0 p-0">
                             <Trash2 className="h-3 w-3" />
                           </Button>
                         </div>
@@ -443,17 +443,17 @@ export const AdminPage: React.FC = () => {
 
                             {subchapters.map((sc) => (
                               <div key={sc.id} className="space-y-1">
-                                <div className="flex items-center justify-between">
+                                <div className="flex items-center justify-between gap-2">
                                   <button
                                     onClick={() => setExpandedSubchapter(expandedSubchapter === sc.id ? null : sc.id)}
-                                    className="flex items-center gap-2 text-left cursor-pointer"
+                                    className="flex min-w-0 items-center gap-2 text-left cursor-pointer"
                                   >
-                                    {expandedSubchapter === sc.id ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-                                    <FileText className="h-3.5 w-3.5 text-amber-500" />
-                                    <span className="text-sm text-foreground">{sc.name}</span>
+                                    {expandedSubchapter === sc.id ? <ChevronDown className="h-3 w-3 shrink-0" /> : <ChevronRight className="h-3 w-3 shrink-0" />}
+                                    <FileText className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                                    <span className="min-w-0 break-words text-sm text-foreground">{sc.name}</span>
                                   </button>
                                   <Button size="sm" variant="ghost" onClick={() => handleDelete('subchapters', sc.id, sc.name)}
-                                    className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0">
+                                    className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 shrink-0 p-0">
                                     <Trash2 className="h-3 w-3" />
                                   </Button>
                                 </div>

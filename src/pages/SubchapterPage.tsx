@@ -71,14 +71,14 @@ const QuestionItem: React.FC<{
     >
       <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6 space-y-4">
         {/* Header: Q number + difficulty + actions */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold">
               Q{question.order}
             </span>
             <DifficultyBadge difficulty={question.difficulty} />
           </div>
-          <div className="flex items-center gap-1 no-print">
+          <div className="ml-auto flex items-center gap-1 no-print">
             {!isFocused && (
               <Link to={questionPath} title="Open question in full view">
                 <Button
@@ -675,10 +675,10 @@ export const SubchapterPage: React.FC = () => {
             <FileDown className="h-3.5 w-3.5" />
             <span>Export PDF</span>
           </Button>
-          <Link to={`/subjects/${subjectSlug}/${chapterSlug}`}>
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to {chapterName}</span>
+          <Link to={`/subjects/${subjectSlug}/${chapterSlug}`} className="min-w-0 max-w-full" title={`Back to ${chapterName}`}>
+            <Button variant="outline" size="sm" className="max-w-full gap-1.5 text-xs">
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+              <span className="max-w-64 truncate">Back to {chapterName}</span>
             </Button>
           </Link>
         </div>

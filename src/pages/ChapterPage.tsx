@@ -200,10 +200,10 @@ export const ChapterPage: React.FC = () => {
             <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </Button>
-          <Link to={`/subjects/${subject.slug}`}>
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to {subject.name}</span>
+          <Link to={`/subjects/${subject.slug}`} className="min-w-0 max-w-full" title={`Back to ${subject.name}`}>
+            <Button variant="outline" size="sm" className="max-w-full gap-1.5 text-xs">
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+              <span className="max-w-64 truncate">Back to {subject.name}</span>
             </Button>
           </Link>
         </div>
