@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,13 @@ import {
   ActivityIndicator,
   StyleSheet,
   KeyboardAvoidingView,
-  Platform,
+  Keyboard,
   ScrollView,
+  type ScrollViewInstance,
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { getWebBaseUrl } from '../../src/lib/links';
@@ -26,6 +28,18 @@ export default function LoginScreen() {
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+
+  // Keep the password field and sign-in button visible above the keyboard.
+  useEffect(() => {
+    if (!showEmailForm) return;
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      // Wait a frame so the avoiding view has applied its padding.
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+    });
+    return () => sub.remove();
+  }, [showEmailForm]);
 
   const handleGoogleLogin = async () => {
     setError(null);
@@ -60,11 +74,9 @@ export default function LoginScreen() {
       edges={['top', 'bottom', 'left', 'right']}
       style={[styles.safe, { backgroundColor: colors.background }]}
     >
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
         >
@@ -138,21 +150,38 @@ export default function LoginScreen() {
                     },
                   ]}
                 />
-                <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Password"
-                  placeholderTextColor={colors.mutedForeground}
-                  secureTextEntry
+                <View
                   style={[
                     styles.input,
-                    {
-                      color: colors.foreground,
-                      borderColor: colors.border,
-                      backgroundColor: colors.background,
-                    },
+                    styles.passwordRow,
+                    { borderColor: colors.border, backgroundColor: colors.background },
                   ]}
-                />
+                >
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="Password"
+                    placeholderTextColor={colors.mutedForeground}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    onSubmitEditing={handleEmailLogin}
+                    style={[styles.passwordInput, { color: colors.foreground }]}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowPassword((v) => !v)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                    style={styles.eyeBtn}
+                  >
+                    {showPassword ? (
+                      <EyeOff size={18} color={colors.mutedForeground} />
+                    ) : (
+                      <Eye size={18} color={colors.mutedForeground} />
+                    )}
+                  </TouchableOpacity>
+                </View>
                 <TouchableOpacity
                   onPress={handleEmailLogin}
                   disabled={submitting}
@@ -274,6 +303,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 12,
     fontSize: 14,
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 0,
+  },
+  passwordInput: {
+    flex: 1,
+    height: '100%',
+    paddingHorizontal: 12,
+    fontSize: 14,
+  },
+  eyeBtn: {
+    paddingHorizontal: 12,
   },
   emailBtn: {
     width: '100%',
