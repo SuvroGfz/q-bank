@@ -163,9 +163,9 @@ export const DeleteAccountPage: React.FC = () => {
               <li>
                 <strong className="text-foreground">Email Request:</strong> If you cannot access
                 your account, email{' '}
-                <a href="mailto:gazisn870@gmail.com" className="text-primary underline font-medium">
-                  gazisn870@gmail.com
-                </a>{' '}
+                <span className="text-primary font-medium">
+                  gfzs [dot] mac [dot] 870 [dot] 1 [at] gmail [dot] com
+                </span>{' '}
                 from your registered address requesting deletion.
               </li>
             </ol>
