@@ -28,15 +28,15 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   icon,
   children,
 }) => (
-  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-2 border-b border-border/60">
-    <div className="flex items-center gap-3.5">
+  <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-border/60">
+    <div className="flex min-w-0 flex-1 basis-96 items-center gap-3.5">
       {icon && (
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/20 shrink-0 text-2xl shadow-sm">
           {icon}
         </div>
       )}
       <div className="min-w-0">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground truncate">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground break-words">
           {title}
         </h1>
         {subtitle && (
@@ -46,7 +46,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         )}
       </div>
     </div>
-    {children && <div className="flex flex-wrap items-center gap-3 shrink-0">{children}</div>}
+    {children && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">{children}</div>}
   </div>
 );
 

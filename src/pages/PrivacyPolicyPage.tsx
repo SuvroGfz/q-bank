@@ -104,9 +104,9 @@ export const PrivacyPolicyPage: React.FC = () => {
           <p className="text-muted-foreground">
             For privacy questions, content removal requests, or deletion assistance, contact the
             QBank administrator at{' '}
-            <a href="mailto:gazisn870@gmail.com" className="text-primary underline font-medium">
-              gazisn870@gmail.com
-            </a>
+            <span className="text-primary font-medium">
+              gfzs [dot] mac [dot] 870 [dot] 1 [at] gmail [dot] com
+            </span>
             .
           </p>
         </section>

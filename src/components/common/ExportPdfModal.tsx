@@ -214,14 +214,14 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
           />
 
           <motion.div
-            className="relative z-10 w-full max-w-xl rounded-2xl border border-border bg-card shadow-2xl overflow-hidden"
+            className="relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden"
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-              <div>
+            <div className="flex shrink-0 items-center justify-between gap-3 px-6 py-4 border-b border-border">
+              <div className="min-w-0">
                 <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                   <FileDown className="h-4 w-4 text-primary" />
                   Export to PDF
@@ -240,7 +240,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
             </div>
 
             {/* Body */}
-            <div className="p-6 space-y-5">
+            <div className="min-h-0 overflow-y-auto p-6 space-y-5">
               {/* Two Preset Mode Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
